@@ -249,6 +249,23 @@ function PanelIcerik() {
   const sekmeKaliplari = useMemo(() => KALIPLAR.filter((k) => k.kategori === sekme), [sekme]);
   const seciliKalip = seciliKod ? KALIP_MAP[seciliKod] : null;
 
+  // Tüm kalıplar içinde en son işlem yapılan (tarih, eşitse id'ye göre)
+  const enSonKod = useMemo(() => {
+    let enSonKod: string | null = null;
+    let enSonZaman = -Infinity;
+    let enSonId = -Infinity;
+    for (const d of Object.values(durumlar)) {
+      if (!d.son_islem_tarihi || d.son_islem_id === null) continue;
+      const zaman = Date.parse(d.son_islem_tarihi);
+      if (zaman > enSonZaman || (zaman === enSonZaman && d.son_islem_id > enSonId)) {
+        enSonKod = d.kod;
+        enSonZaman = zaman;
+        enSonId = d.son_islem_id;
+      }
+    }
+    return enSonKod;
+  }, [durumlar]);
+
   const sekmeOzet = useMemo(() => {
     const o: Record<Kategori, number> = { dikey_hamil: 0, agiz_buzme: 0 };
     for (const d of Object.values(durumlar)) if (d.son_islem_id !== null) o[d.kategori]++;
@@ -341,6 +358,7 @@ function PanelIcerik() {
             kaliplar={sekmeKaliplari}
             durumlar={durumlar}
             seciliKod={seciliKod}
+            enSonKod={enSonKod}
             yukleniyor={durumYukleniyor}
             onSec={kalipSec}
           />

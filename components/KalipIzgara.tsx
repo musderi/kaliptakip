@@ -7,11 +7,13 @@ interface Props {
   kaliplar: Kalip[];
   durumlar: Record<string, KalipDurum>;
   seciliKod: string | null;
+  /** Tüm kalıplar içinde en son işlem yapılanın kodu */
+  enSonKod: string | null;
   yukleniyor: boolean;
   onSec: (kod: string) => void;
 }
 
-export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor, onSec }: Props) {
+export default function KalipIzgara({ kaliplar, durumlar, seciliKod, enSonKod, yukleniyor, onSec }: Props) {
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
       {kaliplar.map((k) => {
@@ -19,6 +21,7 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
         const secili = seciliKod === k.kod;
         const kayitVar = d && d.son_olcu_mm !== null;
         const hamil = k.kategori === "dikey_hamil";
+        const enSon = k.kod === enSonKod;
 
         return (
           <button
@@ -35,15 +38,22 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
             <div className="flex w-full items-start justify-between gap-1">
               <span
                 className={`text-2xl font-black leading-none sm:text-3xl ${
-                  secili ? "text-white" : "text-vurgu-acik"
+                  secili ? "text-white" : kayitVar ? "text-vurgu-acik" : "text-krem"
                 }`}
               >
                 {k.kisaAd}
               </span>
               {kayitVar && (
-                <span className="rounded-md bg-zemin/70 px-1.5 py-0.5 text-[10px] font-semibold text-soluk">
-                  {d.islem_sayisi} işl.
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  {enSon && (
+                    <span className="whitespace-nowrap rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow shadow-red-900/40">
+                      En son
+                    </span>
+                  )}
+                  <span className="rounded-md bg-zemin/70 px-1.5 py-0.5 text-[10px] font-semibold text-soluk">
+                    {d.islem_sayisi} işl.
+                  </span>
+                </div>
               )}
             </div>
             <div className="mt-2 w-full min-w-0">
@@ -59,7 +69,7 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
                       Çekirdek #{d.son_cekirdek_no}
                     </div>
                   )}
-                  <div className="truncate font-mono text-sm font-bold text-white">{olcuYaz(d.son_olcu_mm)} mm</div>
+                  <div className="truncate font-mono text-[13px] font-bold tracking-tight text-white sm:text-sm sm:tracking-normal">{olcuYaz(d.son_olcu_mm)} mm</div>
                 </div>
               ) : (
                 <div className="mt-0.5 text-[11px] italic text-soluk/70 sm:text-xs">Kayıt yok</div>
