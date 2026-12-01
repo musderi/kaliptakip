@@ -5,7 +5,7 @@ import type { Islem, KalipDurum } from "./types";
 
 type Sutun = { header: string; key: string; width: number; numFmt?: string };
 
-const BASLIK_RENGI = "FF176BDB";
+const BASLIK_RENGI = "FF213885"; // Lapis
 
 /**
  * İki sayfalı .xlsx dosyası oluşturup indirir:

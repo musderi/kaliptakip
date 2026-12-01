@@ -102,6 +102,21 @@ supabase/
   schema.sql          Tablolar, görünüm, tetikleyici, RLS, realtime
 ```
 
+## Renk Paleti
+
+Tasarım iki paletin birleşimidir; tüm renkler `app/globals.css` içindeki `@theme` bloğunda tanımlıdır.
+
+| Kaynak | Renk | Kullanım |
+| --- | --- | --- |
+| Lapis Velvet Evening | `#081849` | Sayfa zemini |
+| Lapis Velvet Evening | `#213885` | Seçili kutucuk, aktif sekme geçişi, Excel başlık satırı |
+| Lapis Velvet Evening | `#ECDFD2` | Ana metin rengi (krem) |
+| Lapis Velvet Evening | `#CCCACC` | İkincil metinlerin türetildiği gri |
+| Lapis Velvet Evening | `#5F3475` / `#893172` | Hedef ölçü kartı, başlık altı çizgi, zemin ışıltıları |
+| sinerjitech.com | `#3048CC` | Ana vurgu: Kaydet butonu, aktif sekme, odak çerçeveleri |
+| sinerjitech.com | `#171759` | Giriş efekti zemini |
+| sinerjitech.com | `#1F347F` | Logo (`public/sinerji-logo.svg`) |
+
 ## Güvenlik Notu
 
 `NEXT_PUBLIC_` ile başlayan değişkenler tarayıcıya gönderilir. Atölye PIN'i yetkisiz kişilerin

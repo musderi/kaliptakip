@@ -258,7 +258,7 @@ function PanelIcerik() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
       {/* Üst bilgi */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cizgi py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 py-4">
         <Marka kucuk />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-soluk">
@@ -284,6 +284,7 @@ function PanelIcerik() {
           </button>
         </div>
       </header>
+      <div aria-hidden className="h-0.5 rounded-full bg-gradient-to-r from-vurgu via-mor to-magenta" />
 
       {/* Personel seçimi */}
       <div
@@ -321,11 +322,11 @@ function PanelIcerik() {
               onClick={() => sekmeDegis(s.kategori)}
               aria-current={aktif ? "page" : undefined}
               className={`rounded-xl px-2 py-3 text-sm font-bold transition sm:text-base ${
-                aktif ? "bg-vurgu text-white shadow-lg shadow-vurgu/20" : "text-soluk hover:bg-kart-acik hover:text-white"
+                aktif ? "bg-gradient-to-r from-vurgu to-lapis text-white shadow-lg shadow-vurgu/25" : "text-soluk hover:bg-kart-acik hover:text-white"
               }`}
             >
               {s.etiket}
-              <span className={`ml-2 hidden text-xs font-medium sm:inline ${aktif ? "text-white/80" : "text-soluk"}`}>
+              <span className={`ml-2 hidden text-xs font-medium sm:inline ${aktif ? "text-krem/80" : "text-soluk"}`}>
                 {sekmeOzet[s.kategori]}/{toplam} kayıtlı
               </span>
             </button>

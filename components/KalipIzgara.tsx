@@ -28,7 +28,7 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
             aria-pressed={secili}
             className={`group relative flex min-h-[96px] flex-col items-start justify-between rounded-xl border p-2.5 text-left transition sm:p-3 ${
               secili
-                ? "border-vurgu bg-vurgu/15 ring-2 ring-vurgu/60"
+                ? "border-vurgu bg-lapis/70 ring-2 ring-mor/70"
                 : "border-cizgi bg-kart hover:border-vurgu/60 hover:bg-kart-acik"
             }`}
           >
@@ -53,13 +53,13 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
               {yukleniyor && !d ? (
                 <div className="mt-1 h-3.5 w-3/4 animate-pulse rounded bg-cizgi" />
               ) : kayitVar ? (
-                <div className="mt-0.5 min-w-0 font-mono leading-tight">
+                <div className="mt-0.5 min-w-0 leading-tight">
                   {hamil && d.son_cekirdek_no !== null && (
                     <div className="truncate text-[11px] text-soluk sm:text-xs">
                       Çekirdek #{d.son_cekirdek_no}
                     </div>
                   )}
-                  <div className="truncate text-sm font-bold text-white">{olcuYaz(d.son_olcu_mm)} mm</div>
+                  <div className="truncate font-mono text-sm font-bold text-white">{olcuYaz(d.son_olcu_mm)} mm</div>
                 </div>
               ) : (
                 <div className="mt-0.5 text-[11px] italic text-soluk/70 sm:text-xs">Kayıt yok</div>

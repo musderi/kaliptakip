@@ -429,7 +429,7 @@ function OzetKart({
   return (
     <div
       className={`rounded-2xl border p-4 ${
-        vurgulu ? "border-vurgu/60 bg-gradient-to-br from-vurgu/25 to-kart" : "border-cizgi bg-kart"
+        vurgulu ? "border-magenta/60 bg-gradient-to-br from-lapis via-mor/70 to-magenta/60 shadow-lg shadow-mor/20" : "border-cizgi bg-kart"
       }`}
     >
       <p className="text-xs font-semibold uppercase tracking-wider text-soluk">{baslik}</p>
