@@ -260,7 +260,10 @@ function PanelIcerik() {
       {/* Üst bilgi */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cizgi py-4">
         <Marka kucuk />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="text-xs text-soluk">
+            Hazırlayan: <span className="font-semibold text-metin">Mehmet Aydoğdu - Furkan Dinç</span>
+          </span>
           <span
             className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:flex ${
               canli ? "border-basari/40 text-basari" : "border-cizgi text-soluk"
