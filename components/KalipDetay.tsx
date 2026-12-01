@@ -7,7 +7,6 @@ import {
   olcuCozumle,
   olcuYaz,
   sonrakiOlcu,
-  tamSayiCozumle,
   tarihYaz,
 } from "@/lib/format";
 import type { Islem, IslemDuzeltme, Kalip, KalipDurum, YeniIslem } from "@/lib/types";
@@ -44,7 +43,6 @@ export default function KalipDetay({
   const oneriCekirdek = sonCekirdek !== null ? sonCekirdek + 1 : 1;
 
   // ---- Form durumu ----
-  const [cekirdekGirdi, setCekirdekGirdi] = useState(String(oneriCekirdek));
   const [olcuGirdi, setOlcuGirdi] = useState(hedefOlcu !== null ? olcuYaz(hedefOlcu) : "");
   const [aciklama, setAciklama] = useState("");
   const [tabanId, setTabanId] = useState<number | null>(sonId);
@@ -55,11 +53,10 @@ export default function KalipDetay({
   const [siliniyor, setSiliniyor] = useState<number | null>(null);
 
   const onerileriUygula = useCallback(() => {
-    setCekirdekGirdi(String(oneriCekirdek));
     setOlcuGirdi(hedefOlcu !== null ? olcuYaz(hedefOlcu) : "");
     setTabanId(sonId);
     setFormHata(null);
-  }, [oneriCekirdek, hedefOlcu, sonId]);
+  }, [hedefOlcu, sonId]);
 
   // Kalıbın son durumu değiştiğinde (ilk yükleme, kayıt, başka cihaz) form
   // kullanıcı tarafından değiştirilmemişse önerileri tazele.
@@ -85,22 +82,14 @@ export default function KalipDetay({
       return;
     }
 
-    let cekirdek: number | null = null;
-    if (hamil) {
-      cekirdek = tamSayiCozumle(cekirdekGirdi);
-      if (cekirdek === null) {
-        setFormHata("Geçerli bir çekirdek numarası girin.");
-        return;
-      }
-    }
+    // Dikey hamillerde çekirdek no otomatik olarak bir öncekinin +1'i atanır.
+    const cekirdek: number | null = hamil ? oneriCekirdek : null;
 
     const uyarilar: string[] = [];
     if (sonOlcu !== null && olcu <= sonOlcu)
       uyarilar.push(`• Girilen ölçü (${olcuYaz(olcu)} mm) mevcut ölçüden (${olcuYaz(sonOlcu)} mm) büyük değil.`);
     if (sonOlcu !== null && olcu - sonOlcu > 1)
       uyarilar.push(`• Ölçü farkı çok büyük: ${farkYaz(olcu - sonOlcu)} mm.`);
-    if (hamil && cekirdek !== null && sonCekirdek !== null && cekirdek <= sonCekirdek)
-      uyarilar.push(`• Çekirdek no (${cekirdek}) son çekirdekten (${sonCekirdek}) büyük değil.`);
     if (
       uyarilar.length > 0 &&
       !window.confirm(`Dikkat:\n${uyarilar.join("\n")}\n\nYine de kaydedilsin mi?`)
@@ -167,14 +156,8 @@ export default function KalipDetay({
       </div>
 
       {/* Özet kartları */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {hamil ? (
-          <OzetKart
-            baslik="Son Takılan Çekirdek"
-            deger={sonCekirdek !== null ? `${sonCekirdek} Nolu Çekirdek` : "—"}
-            alt={sonCekirdek === null ? "Henüz çekirdek kaydı yok" : `${durum?.islem_sayisi ?? 0} işlem kayıtlı`}
-          />
-        ) : (
+      <div className={`grid grid-cols-1 gap-3 ${hamil ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+        {!hamil && (
           <OzetKart
             baslik="Son İşlem"
             deger={durum?.son_islem_tarihi ? gorecelZaman(durum.son_islem_tarihi) : "—"}
@@ -215,25 +198,9 @@ export default function KalipDetay({
           </div>
         )}
 
-        <div className={`grid gap-3 ${hamil ? "sm:grid-cols-2" : ""}`}>
-          {hamil && (
-            <Alan etiket="Çekirdek No" ipucu={`Öneri: ${oneriCekirdek}`} htmlFor="cekirdek">
-              <input
-                id="cekirdek"
-                type="text"
-                inputMode="numeric"
-                autoComplete="off"
-                value={cekirdekGirdi}
-                onChange={(e) => {
-                  setCekirdekGirdi(e.target.value);
-                  setKirli(true);
-                }}
-                className="w-full rounded-xl border border-cizgi bg-zemin px-4 py-3 font-mono text-xl font-bold outline-none transition focus:border-vurgu focus:ring-2 focus:ring-vurgu/40"
-              />
-            </Alan>
-          )}
+        <div>
           <Alan
-            etiket="İşlenen Yeni Ölçü (mm)"
+            etiket="İşlenecek Yeni Ölçü (mm)"
             ipucu={hedefOlcu !== null ? `Öneri: ${olcuYaz(hedefOlcu)}` : "İlk kayıt"}
             htmlFor="olcu"
           >
