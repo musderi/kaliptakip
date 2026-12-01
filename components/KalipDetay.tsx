@@ -139,9 +139,9 @@ export default function KalipDetay({
   return (
     <section className="animasyon-giris flex flex-col gap-4">
       {/* Başlık */}
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="zemin-yazi flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-vurgu">
+          <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">
             {hamil ? "Dikey Hamil" : "Ağız Büzme Kalıbı"}
           </p>
           <h2 className="text-2xl font-extrabold text-sayfa-metin">{kalip.ad}</h2>

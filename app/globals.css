@@ -15,11 +15,11 @@
   --color-sinerji-mavi: #3048cc;
 
   /* Arayüz rolleri (yukarıdaki iki paletten türetilmiştir) */
-  /* Sayfa zemini (krem) ve doğrudan zemin üzerindeki yazılar */
-  --color-sayfa: #ecdfd2;
-  --color-sayfa-metin: #081849;
-  --color-sayfa-soluk: #5c5f7f;
-  --color-sayfa-cizgi: #cfbfae;
+  /* Sayfa zemini (fabrika fotoğrafı + lacivert perde) ve doğrudan zemin üzerindeki yazılar */
+  --color-sayfa: #081849;
+  --color-sayfa-metin: #ffffff;
+  --color-sayfa-soluk: #d6d4e4;
+  --color-sayfa-cizgi: #ffffff4d;
 
   /* Kartlar ve kart içi öğeler (lacivert) */
   --color-zemin: #081849;
@@ -41,21 +41,39 @@
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-html,
-body {
+html {
   background-color: var(--color-sayfa);
+}
+
+body {
   color: var(--color-metin);
 }
 
-body {
+/* Fotoğraf üzerindeki yazılar için okunurluk gölgesi */
+.zemin-yazi {
+  text-shadow:
+    0 1px 2px rgb(8 24 73 / 0.7),
+    0 2px 14px rgb(8 24 73 / 0.55);
+}
+
+/* Sabit arka plan: fabrika fotoğrafı + okunurluk için lacivert/mor perde.
+   (iOS Safari "background-attachment: fixed" desteklemediği için ayrı sabit katman.) */
+.arka-plan {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--color-gece);
   background-image:
-    radial-gradient(60rem 40rem at 105% -10%, rgb(95 52 117 / 0.1), transparent 60%),
-    radial-gradient(50rem 35rem at -10% 110%, rgb(137 49 114 / 0.07), transparent 60%),
-    radial-gradient(70rem 45rem at 30% 0%, rgb(255 255 255 / 0.45), transparent 65%);
-  background-attachment: fixed;
+    linear-gradient(180deg, rgb(8 24 73 / 0.55) 0%, rgb(8 24 73 / 0.22) 40%, rgb(8 24 73 / 0.6) 100%),
+    linear-gradient(115deg, rgb(33 56 133 / 0.3) 0%, transparent 45%, rgb(95 52 117 / 0.28) 80%, rgb(137 49 114 / 0.25) 100%),
+    url("/arka-plan.jpg");
+  background-size: cover, cover, cover;
+  background-position: center, center, center 30%;
+  background-repeat: no-repeat;
 }
 
 /* Krem zemin üzerindeki lacivert kartlara yumuşak gölge */

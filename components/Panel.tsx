@@ -258,7 +258,7 @@ function PanelIcerik() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
       {/* Üst bilgi */}
-      <header className="flex flex-wrap items-center justify-between gap-3 py-4">
+      <header className="zemin-yazi flex flex-wrap items-center justify-between gap-3 py-4">
         <Marka kucuk />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-sayfa-soluk">
@@ -266,18 +266,18 @@ function PanelIcerik() {
           </span>
           <span
             className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:flex ${
-              canli ? "border-emerald-700/40 text-emerald-700" : "border-sayfa-cizgi text-sayfa-soluk"
+              canli ? "border-basari/50 bg-gece/40 text-basari" : "border-sayfa-cizgi bg-gece/40 text-sayfa-soluk"
             }`}
             title={canli ? "Diğer cihazlardaki kayıtlar anında görünür" : "Canlı bağlantı kuruluyor…"}
           >
-            <span className={`h-2 w-2 rounded-full ${canli ? "animate-pulse bg-emerald-600" : "bg-sayfa-soluk"}`} />
+            <span className={`h-2 w-2 rounded-full ${canli ? "animate-pulse bg-basari" : "bg-sayfa-soluk"}`} />
             {canli ? "Canlı" : "Bağlanıyor"}
           </span>
           <button
             type="button"
             onClick={excelAktar}
             disabled={excelYukleniyor}
-            className="flex items-center gap-2 rounded-xl border border-emerald-700/40 bg-emerald-700/10 px-3.5 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-700/20 disabled:opacity-60"
+            className="flex items-center gap-2 rounded-xl border border-basari/60 bg-gece/70 px-3.5 py-2.5 text-sm font-bold text-basari backdrop-blur transition hover:bg-gece/90 disabled:opacity-60"
           >
             <ExcelIkon />
             {excelYukleniyor ? "Hazırlanıyor…" : "Excel'e Aktar"}
@@ -296,14 +296,14 @@ function PanelIcerik() {
       </div>
 
       {baglantiHata && (
-        <div className="mt-4 flex flex-col gap-2 rounded-xl border border-hata/50 bg-hata/10 p-3 text-sm text-sayfa-metin sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-2 rounded-xl border border-hata/60 bg-kart p-3 text-sm text-sayfa-metin sm:flex-row sm:items-center sm:justify-between">
           <span>
-            <strong className="text-rose-700">Bağlantı hatası:</strong> {baglantiHata}
+            <strong className="text-hata">Bağlantı hatası:</strong> {baglantiHata}
           </span>
           <button
             type="button"
             onClick={() => void tumunuYenile()}
-            className="shrink-0 rounded-lg border border-rose-700/50 px-3 py-1.5 font-semibold text-rose-700 hover:bg-hata/15"
+            className="shrink-0 rounded-lg border border-hata/50 px-3 py-1.5 font-semibold text-hata hover:bg-hata/15"
           >
             Tekrar Dene
           </button>
@@ -361,7 +361,7 @@ function PanelIcerik() {
               onSil={sil}
             />
           ) : (
-            <div className="hidden h-full min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-sayfa-cizgi p-8 text-center lg:flex">
+            <div className="hidden h-full min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-sayfa-cizgi bg-gece/40 p-8 text-center backdrop-blur-sm lg:flex">
               <div className="mb-3 grid h-14 w-14 place-items-center rounded-full border-2 border-vurgu/60">
                 <div className="h-5 w-5 rounded-full border-4 border-vurgu" />
               </div>
@@ -375,7 +375,7 @@ function PanelIcerik() {
         </div>
       </main>
 
-      <footer className="mt-10 text-center text-xs text-sayfa-soluk">
+      <footer className="zemin-yazi mt-10 text-center text-xs text-sayfa-soluk">
         © {new Date().getFullYear()} Sinerji Yüksek Teknoloji • kaliptakip.site
       </footer>
 

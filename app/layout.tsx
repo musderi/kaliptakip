@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ecdfd2",
+  themeColor: "#081849",
   width: "device-width",
   initialScale: 1,
-  colorScheme: "light",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -28,7 +28,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           }}
         />
       </head>
-      <body className="min-h-dvh bg-sayfa font-sans text-metin antialiased">
+      <body className="min-h-dvh font-sans text-metin antialiased">
+        <div aria-hidden className="arka-plan" />
         <GirisEfekti />
         {children}
       </body>

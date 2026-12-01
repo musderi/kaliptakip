@@ -44,7 +44,7 @@ export default function PinKapisi({ children }: { children: ReactNode }) {
   }
 
   if (durum === "acik") return <>{children}</>;
-  if (durum === "kontrol") return <div className="min-h-dvh bg-sayfa" />;
+  if (durum === "kontrol") return <div className="min-h-dvh" />;
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-4">
