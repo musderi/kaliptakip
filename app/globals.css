@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@theme {
+  --color-zemin: #101827;
+  --color-kart: #182438;
+  --color-kart-acik: #1f2e47;
+  --color-cizgi: #2a3b57;
+  --color-vurgu: #176bdb;
+  --color-vurgu-acik: #3b86ec;
+  --color-metin: #e6edf7;
+  --color-soluk: #8fa1bd;
+  --color-basari: #22b07d;
+  --color-uyari: #f0a430;
+  --color-hata: #ef5361;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-zemin);
+  color: var(--color-metin);
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "tnum" 1;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+select option {
+  background: var(--color-kart);
+  color: var(--color-metin);
+}
+
+@keyframes giris {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animasyon-giris {
+  animation: giris 0.2s ease-out;
+}
