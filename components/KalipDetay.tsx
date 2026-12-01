@@ -141,14 +141,14 @@ export default function KalipDetay({
       {/* Başlık */}
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">
+          <p className="text-xs font-semibold uppercase tracking-wider text-vurgu">
             {hamil ? "Dikey Hamil" : "Ağız Büzme Kalıbı"}
           </p>
-          <h2 className="text-2xl font-extrabold text-white">{kalip.ad}</h2>
+          <h2 className="text-2xl font-extrabold text-sayfa-metin">{kalip.ad}</h2>
         </div>
         {durum?.son_islem_tarihi && (
-          <p className="text-xs text-soluk">
-            Son işlem: <span className="text-metin">{tarihYaz(durum.son_islem_tarihi)}</span>
+          <p className="text-xs text-sayfa-soluk">
+            Son işlem: <span className="font-medium text-sayfa-metin">{tarihYaz(durum.son_islem_tarihi)}</span>
             {" • "}
             {durum.son_personel}
           </p>
@@ -429,7 +429,7 @@ function OzetKart({
   return (
     <div
       className={`rounded-2xl border p-4 ${
-        vurgulu ? "border-magenta/60 bg-gradient-to-br from-lapis via-mor/70 to-magenta/60 shadow-lg shadow-mor/20" : "border-cizgi bg-kart"
+        vurgulu ? "border-magenta/60 bg-gradient-to-br from-lapis via-mor to-magenta shadow-lg shadow-mor/30" : "border-cizgi bg-kart"
       }`}
     >
       <p className="text-xs font-semibold uppercase tracking-wider text-soluk">{baslik}</p>

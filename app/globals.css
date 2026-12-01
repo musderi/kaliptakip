@@ -15,6 +15,13 @@
   --color-sinerji-mavi: #3048cc;
 
   /* Arayüz rolleri (yukarıdaki iki paletten türetilmiştir) */
+  /* Sayfa zemini (krem) ve doğrudan zemin üzerindeki yazılar */
+  --color-sayfa: #ecdfd2;
+  --color-sayfa-metin: #081849;
+  --color-sayfa-soluk: #5c5f7f;
+  --color-sayfa-cizgi: #cfbfae;
+
+  /* Kartlar ve kart içi öğeler (lacivert) */
   --color-zemin: #081849;
   --color-kart: #0f2259;
   --color-kart-acik: #172c6b;
@@ -34,21 +41,28 @@
 }
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html,
 body {
-  background-color: var(--color-zemin);
+  background-color: var(--color-sayfa);
   color: var(--color-metin);
 }
 
 body {
   background-image:
-    radial-gradient(60rem 40rem at 105% -10%, rgb(95 52 117 / 0.28), transparent 60%),
-    radial-gradient(50rem 35rem at -10% 110%, rgb(137 49 114 / 0.16), transparent 60%),
-    radial-gradient(70rem 45rem at 30% 0%, rgb(33 56 133 / 0.45), transparent 65%);
+    radial-gradient(60rem 40rem at 105% -10%, rgb(95 52 117 / 0.1), transparent 60%),
+    radial-gradient(50rem 35rem at -10% 110%, rgb(137 49 114 / 0.07), transparent 60%),
+    radial-gradient(70rem 45rem at 30% 0%, rgb(255 255 255 / 0.45), transparent 65%);
   background-attachment: fixed;
+}
+
+/* Krem zemin üzerindeki lacivert kartlara yumuşak gölge */
+@layer components {
+  .bg-kart {
+    box-shadow: 0 10px 24px -14px rgb(8 24 73 / 0.55);
+  }
 }
 
 ::selection {

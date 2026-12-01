@@ -8,9 +8,9 @@ export interface BildirimVerisi {
 }
 
 const RENK: Record<BildirimTuru, string> = {
-  basari: "border-basari/50 bg-basari/15 text-basari",
-  hata: "border-hata/50 bg-hata/15 text-hata",
-  bilgi: "border-vurgu/50 bg-vurgu/15 text-vurgu-acik",
+  basari: "border-basari/70 bg-kart",
+  hata: "border-hata/70 bg-kart",
+  bilgi: "border-vurgu-acik/70 bg-kart",
 };
 
 export default function Bildirimler({
@@ -26,7 +26,7 @@ export default function Bildirimler({
         <div
           key={b.id}
           role={b.tur === "hata" ? "alert" : "status"}
-          className={`animasyon-giris pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur ${RENK[b.tur]}`}
+          className={`animasyon-giris pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium border-l-4 shadow-2xl ${RENK[b.tur]}`}
         >
           <span className="flex-1 text-metin">{b.mesaj}</span>
           <button

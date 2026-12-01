@@ -108,9 +108,9 @@ Tasarım iki paletin birleşimidir; tüm renkler `app/globals.css` içindeki `@t
 
 | Kaynak | Renk | Kullanım |
 | --- | --- | --- |
-| Lapis Velvet Evening | `#081849` | Sayfa zemini |
+| Lapis Velvet Evening | `#081849` | Kartların ve giriş kutularının lacivert zemini, zemin üzerindeki başlıklar |
 | Lapis Velvet Evening | `#213885` | Seçili kutucuk, aktif sekme geçişi, Excel başlık satırı |
-| Lapis Velvet Evening | `#ECDFD2` | Ana metin rengi (krem) |
+| Lapis Velvet Evening | `#ECDFD2` | **Sayfa zemini (krem)** ve kart içi ana metin |
 | Lapis Velvet Evening | `#CCCACC` | İkincil metinlerin türetildiği gri |
 | Lapis Velvet Evening | `#5F3475` / `#893172` | Hedef ölçü kartı, başlık altı çizgi, zemin ışıltıları |
 | sinerjitech.com | `#3048CC` | Ana vurgu: Kaydet butonu, aktif sekme, odak çerçeveleri |

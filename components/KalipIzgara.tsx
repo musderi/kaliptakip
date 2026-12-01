@@ -28,7 +28,7 @@ export default function KalipIzgara({ kaliplar, durumlar, seciliKod, yukleniyor,
             aria-pressed={secili}
             className={`group relative flex min-h-[96px] flex-col items-start justify-between rounded-xl border p-2.5 text-left transition sm:p-3 ${
               secili
-                ? "border-vurgu bg-lapis/70 ring-2 ring-mor/70"
+                ? "border-vurgu bg-lapis ring-2 ring-mor"
                 : "border-cizgi bg-kart hover:border-vurgu/60 hover:bg-kart-acik"
             }`}
           >
