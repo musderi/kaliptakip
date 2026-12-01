@@ -6,6 +6,15 @@
   Yeni çekirdek, o hamildeki son ölçünün **+0.1 mm** fazlası ile işlenir.
 - **Ağız Büzme Kalıpları (1–20, 20 adet):** Sadece ölçü takibi yapılır (çekirdek no yok).
 
+Site açıldığında (ve her yenilemede) ekran çapraz ikiye bölünür ve iki panelden biri seçilir:
+
+1. **Kalıp Takip Paneli** – aşağıda anlatılan hamil & çekirdek takibi.
+2. **Depo ve Bitmiş İş Takip Paneli** (Prototip Bölümü) – ölçü gruplarına göre parça stoku, minimum stok,
+   giriş/çıkış ve hareket geçmişi. Panele girerken işlemi yapan kişinin adı ve vardiyası sorulur;
+   her işlem geçmişe bu adla kaydedilir.
+
+Her iki panelde de üst bilgideki **Panel Değiştir** düğmesi seçim ekranına döner.
+
 Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (PostgreSQL)**, Vercel'de yayın.
 
 ---
@@ -28,6 +37,25 @@ Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (Pos
 
 ---
 
+## Depo ve Bitmiş İş Takip Paneli
+
+| Özellik | Açıklama |
+| --- | --- |
+| Ölçü grupları | Uzun 155 MM BT, Uzun 155 MM BB, 155 MM, 152 MM, 122 MM, 105 MM, 81 MM, 60 MM |
+| Kategoriler | Dikey Kalıplar, Yatay Kalıplar, Ağız Büzme (her birinde sabit parça listesi) |
+| Özet | Kayıtlı toplam stok · Minimum altı · Sayım bekleyen; kritik kalemler grup/kategori düğmelerinde kırmızı rozetle gösterilir |
+| Stok tablosu | Stok ve minimum stok yerinde düzenlenir (Enter); adet girip **+ Giriş / − Çıkış** |
+| Durum | Sayım bekliyor (stok boş) · Min. yok · **Kritik** (stok < minimum) · Normal |
+| İşlemi yapan | Panele girerken ad + vardiya (Gündüz/Gece) zorunlu; isteğe bağlı açıklama bir sonraki işleme eklenir |
+| Excel ve rapor merkezi | Stok dosyası (.xlsx) indir → Excel'de düzenle → **Excel / CSV yükle** (onaylı, tek seferde); tüm hareketler Excel; Yazdır / PDF |
+| İşlem geçmişi | Tarih, grup/parça, işlem, personel/vardiya, açıklama; son 300 hareket, tamamı Excel'de |
+| Çok cihaz | Veriler Supabase'de; değişiklikler tüm cihazlarda anında görünür |
+
+Depo verileri yalnızca veritabanı fonksiyonlarıyla (`depo_stok_hareketi`, `depo_deger_ayarla`,
+`depo_excel_uygula`) değiştirilebilir. Böylece her değişiklik atomik olur, stok eksiye düşemez ve
+geçmişe kaydedilmeden hiçbir stok değişmez. Excel yüklemesinde tek bir satır bile hatalıysa hiçbir
+değişiklik uygulanmaz.
+
 ## 1) Supabase Kurulumu
 
 1. [supabase.com](https://supabase.com) üzerinde yeni proje oluşturun.
@@ -39,6 +67,11 @@ Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (Pos
    - İş kuralı tetikleyicisi (hamillerde çekirdek no zorunlu, tarih sunucudan atanır)
    - **RLS politikaları**: okuma + ekleme serbest; düzeltme/silme yalnızca kalıbın **en son** kaydında; kalıp listesi değiştirilemez
    - Realtime yayını (`supabase_realtime`) için `islemler` tablosu
+   - **Depo**: `depo_kalemler` (8 ölçü grubu × 34 parça = 272 kalem; 155 MM stokları prototipteki değerlerle),
+     `depo_hareketler` ve stok fonksiyonları. Bu tablolara istemciden doğrudan yazılamaz.
+
+   > Daha önce şemayı çalıştırdıysanız dosyanın **tamamını tekrar çalıştırmanız yeterlidir**; mevcut kalıp
+   > kayıtlarınıza dokunulmaz, yalnızca eksik depo tabloları eklenir.
 3. **Project Settings → API** sayfasından *Project URL* ve *anon public* anahtarını alın.
 
 ## 2) Ortam Değişkenleri
@@ -83,23 +116,32 @@ Tarayıcıda `http://localhost:3000` adresini açın.
 
 ```
 app/
-  layout.tsx          Kök yerleşim, meta bilgiler
-  page.tsx            Ana sayfa (PIN kapısı + panel)
-  globals.css         Tailwind + koyu tema renkleri
+  layout.tsx          Kök yerleşim, meta bilgiler, arka plan, giriş efekti
+  page.tsx            Ana sayfa (PIN kapısı + uygulama)
+  globals.css         Tailwind teması, panel seçimi, yazdırma stilleri
 components/
-  Panel.tsx           Ana ekran: veri yükleme, realtime, kayıt/düzelt/sil, Excel
+  Uygulama.tsx        Panel seçimi ↔ Kalıp / Depo paneli geçişi
+  PanelSecici.tsx     Çapraz bölünmüş açılış ekranı
+  UstBilgi.tsx        Ortak üst bilgi (logo, hazırlayan, canlı, Panel Değiştir)
+  Panel.tsx           Kalıp paneli: veri yükleme, realtime, kayıt/düzelt/sil, Excel
   KalipIzgara.tsx     Kalıp kutucukları
   KalipDetay.tsx      Özet kartları, yeni kayıt formu, işlem geçmişi
   DuzeltModal.tsx     Son kaydı düzeltme penceresi
   PersonelSecici.tsx  Personel açılır menüsü + "Diğer kişi"
   PinKapisi.tsx       Atölye PIN ekranı
+  GirisEfekti.tsx     Sinerji açılış animasyonu
+  depo/
+    DepoPanel.tsx       Depo paneli: özet, grup/kategori, tablo, Excel merkezi, geçmiş
+    DepoKalemSatiri.tsx Parça satırı (stok/min düzenleme, giriş/çıkış)
+    DepoKimlikModal.tsx İşlemi yapan kişi + vardiya penceresi
 lib/
   sabitler.ts         Personel listesi, kalıp listesi
   format.ts           Ölçü çözümleme/biçimleme (+0.1 hesabı)
-  veri.ts             Supabase sorguları
-  excel.ts            .xlsx dışa aktarma (ExcelJS)
+  veri.ts             Kalıp Supabase sorguları
+  excel.ts            Kalıp .xlsx dışa aktarma (ExcelJS)
+  depo/               Depo sabitleri, türleri, sorguları (RPC) ve Excel içe/dışa aktarma
 supabase/
-  schema.sql          Tablolar, görünüm, tetikleyici, RLS, realtime
+  schema.sql          Kalıp + depo tabloları, fonksiyonlar, RLS, realtime
 ```
 
 ## Renk Paleti

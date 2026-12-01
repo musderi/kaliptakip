@@ -1,10 +1,10 @@
 import PinKapisi from "@/components/PinKapisi";
-import Panel from "@/components/Panel";
+import Uygulama from "@/components/Uygulama";
 
 export default function Sayfa() {
   return (
     <PinKapisi>
-      <Panel />
+      <Uygulama />
     </PinKapisi>
   );
 }

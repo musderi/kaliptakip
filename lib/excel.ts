@@ -3,7 +3,7 @@ import { KALIP_MAP, KATEGORI_ETIKET } from "./sabitler";
 import { tarihYaz } from "./format";
 import type { Islem, KalipDurum } from "./types";
 
-type Sutun = { header: string; key: string; width: number; numFmt?: string };
+export type Sutun = { header: string; key: string; width: number; numFmt?: string };
 
 const BASLIK_RENGI = "FF213885"; // Lapis
 
@@ -85,7 +85,7 @@ export async function excelIndir(durumlar: KalipDurum[], islemler: Islem[]): Pro
   dosyaIndir(blob, `kalip-takip-${bugun}.xlsx`);
 }
 
-function bicimlendir(sayfa: Worksheet, sutunlar: Sutun[]) {
+export function bicimlendir(sayfa: Worksheet, sutunlar: Sutun[]) {
   const baslik = sayfa.getRow(1);
   baslik.height = 22;
   baslik.eachCell((hucre: Cell) => {
@@ -99,7 +99,7 @@ function bicimlendir(sayfa: Worksheet, sutunlar: Sutun[]) {
   sayfa.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sutunlar.length } };
 }
 
-function dosyaIndir(blob: Blob, ad: string) {
+export function dosyaIndir(blob: Blob, ad: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

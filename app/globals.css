@@ -183,3 +183,179 @@ select option {
     animation-delay: 0s;
   }
 }
+
+/* ---------------- Panel seçimi (çapraz bölünmüş ekran) ---------------- */
+@property --ayrim-ust {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 58%;
+}
+@property --ayrim-alt {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 42%;
+}
+
+.secici {
+  --ayrim-ust: 58%;
+  --ayrim-alt: 42%;
+  transition:
+    --ayrim-ust 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    --ayrim-alt 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.secici[data-aktif="kalip"] {
+  --ayrim-ust: 64%;
+  --ayrim-alt: 48%;
+}
+.secici[data-aktif="depo"] {
+  --ayrim-ust: 52%;
+  --ayrim-alt: 36%;
+}
+
+/* Masaüstü: sol üstten sağ alta eğik dikey bölme */
+.secici-kalip {
+  clip-path: polygon(0 0, var(--ayrim-ust) 0, var(--ayrim-alt) 100%, 0 100%);
+}
+.secici-depo {
+  clip-path: polygon(var(--ayrim-ust) 0, 100% 0, 100% 100%, var(--ayrim-alt) 100%);
+}
+.secici-cizgi {
+  clip-path: polygon(
+    calc(var(--ayrim-ust) - 1.5px) 0,
+    calc(var(--ayrim-ust) + 1.5px) 0,
+    calc(var(--ayrim-alt) + 1.5px) 100%,
+    calc(var(--ayrim-alt) - 1.5px) 100%
+  );
+  filter: drop-shadow(0 0 10px rgb(236 223 210 / 0.8));
+}
+.secici-icerik-kalip {
+  inset: 0 auto 0 0;
+  width: 44%;
+  padding-left: clamp(1.5rem, 5vw, 5rem);
+}
+.secici-icerik-depo {
+  inset: 0 0 0 auto;
+  width: 44%;
+  padding-right: clamp(1.5rem, 5vw, 5rem);
+}
+
+/* Telefon: soldan sağa eğik yatay bölme */
+@media (max-width: 767px) {
+  .secici-kalip {
+    clip-path: polygon(0 0, 100% 0, 100% var(--ayrim-alt), 0 var(--ayrim-ust));
+  }
+  .secici-depo {
+    clip-path: polygon(0 var(--ayrim-ust), 100% var(--ayrim-alt), 100% 100%, 0 100%);
+  }
+  .secici-cizgi {
+    clip-path: polygon(
+      0 calc(var(--ayrim-ust) - 1.5px),
+      100% calc(var(--ayrim-alt) - 1.5px),
+      100% calc(var(--ayrim-alt) + 1.5px),
+      0 calc(var(--ayrim-ust) + 1.5px)
+    );
+  }
+  .secici-icerik-kalip {
+    inset: 0 0 auto 0;
+    width: auto;
+    height: 44%;
+    padding: 6.5rem 1.5rem 0;
+  }
+  .secici-icerik-depo {
+    inset: auto 0 0 0;
+    width: auto;
+    height: 46%;
+    padding: 0 1.5rem 2.5rem;
+  }
+}
+
+.secici-giris-sol,
+.secici-giris-sag,
+.secici-giris-ust {
+  opacity: 0;
+}
+/* Not: tam kısa yazım (isim dahil) — isimsiz kısa yazımı küçültücü "none" yapıyor */
+.secici-giris-sol {
+  animation: secici-soldan 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.secici-giris-sag {
+  animation: secici-sagdan 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.secici-giris-ust {
+  animation: secici-belir 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes secici-soldan {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes secici-sagdan {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes secici-belir {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secici,
+  .secici-giris-sol,
+  .secici-giris-sag,
+  .secici-giris-ust {
+    transition: none;
+    animation-duration: 0.01s;
+  }
+}
+
+/* ---------------- Yazdırma / PDF ---------------- */
+@media print {
+  :root {
+    --color-kart: #ffffff;
+    --color-kart-acik: #ffffff;
+    --color-zemin: #ffffff;
+    --color-metin: #111827;
+    --color-soluk: #4b5563;
+    --color-cizgi: #d1d5db;
+    --color-sayfa: #ffffff;
+    --color-sayfa-metin: #111827;
+    --color-sayfa-soluk: #4b5563;
+    --color-vurgu-acik: #213885;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  .arka-plan,
+  #giris-efekti,
+  .yazdirma-gizle {
+    display: none !important;
+  }
+  .bg-kart {
+    box-shadow: none !important;
+  }
+  .zemin-yazi {
+    text-shadow: none !important;
+  }
+  .text-white {
+    color: #111827 !important;
+  }
+  section {
+    break-inside: avoid-page;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

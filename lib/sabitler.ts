@@ -55,4 +55,7 @@ export const DEPOLAMA = {
   pin: "kaliptakip.pin",
   sekme: "kaliptakip.sekme",
   giris: "kaliptakip.giris",
+  vardiya: "kaliptakip.vardiya",
+  depoGrup: "kaliptakip.depo.grup",
+  depoKategori: "kaliptakip.depo.kategori",
 } as const;

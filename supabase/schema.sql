@@ -221,3 +221,350 @@ begin
   end if;
 end;
 $$;
+
+-- =====================================================================
+--  DEPO VE BİTMİŞ İŞ TAKİP PANELİ (Prototip Bölümü)
+--  Bu bölüm de tekrar çalıştırılabilir. Stok değişiklikleri yalnızca
+--  aşağıdaki fonksiyonlarla yapılır; böylece her değişiklik atomik olur
+--  ve mutlaka hareket geçmişine işlenir.
+-- =====================================================================
+
+-- ---------------------------------------------------------------------
+-- D1) DEPO KALEMLERİ: Ölçü grubu × kategori × parça
+-- ---------------------------------------------------------------------
+create table if not exists public.depo_kalemler (
+  id          bigint generated always as identity primary key,
+  olcu_grubu  text not null,
+  kategori    text not null check (kategori in ('Dikey Kalıplar', 'Yatay Kalıplar', 'Ağız Büzme')),
+  sira        integer not null,
+  parca       text not null check (char_length(btrim(parca)) between 1 and 120),
+  stok        integer check (stok is null or (stok >= 0 and stok <= 10000000)),
+  min_stok    integer check (min_stok is null or (min_stok >= 0 and min_stok <= 10000000)),
+  updated_at  timestamptz not null default now(),
+  unique (olcu_grubu, kategori, sira)
+);
+
+comment on table public.depo_kalemler is 'Depo stok kalemleri. stok = null → henüz sayılmamış.';
+
+with gruplar (olcu_grubu) as (
+  values ('Uzun 155 MM BT'), ('Uzun 155 MM BB'), ('155 MM'), ('152 MM'),
+         ('122 MM'), ('105 MM'), ('81 MM'), ('60 MM')
+),
+parcalar (kategori, sira, parca, stok_155, min_155) as (
+  values
+    ('Dikey Kalıplar', 1,  'Dikey Zımba',                       91, null::integer),
+    ('Dikey Kalıplar', 2,  'Ön dolum zımba',                    6,  5),
+    ('Dikey Kalıplar', 3,  'Dikey ara maşon',                   7,  3),
+    ('Dikey Kalıplar', 4,  'Ön dolum ara maşon',                3,  2),
+    ('Dikey Kalıplar', 5,  '155 çekirdek',                      5,  2),
+    ('Dikey Kalıplar', 6,  'Üst kapak',                         12, 5),
+    ('Dikey Kalıplar', 7,  'Sıyırıcı',                          9,  5),
+    ('Dikey Kalıplar', 8,  'Hamil',                             2,  5),
+    ('Dikey Kalıplar', 9,  'Alt çıkarıcı',                      0,  0),
+    ('Dikey Kalıplar', 10, 'Alt çıkarıcı mili',                 19, 4),
+    ('Dikey Kalıplar', 11, 'Dikey sıyırıcı piston yatağı',      0,  null),
+    ('Dikey Kalıplar', 12, 'Dikey kalıp pabuç',                 0,  null),
+    ('Dikey Kalıplar', 13, 'Alt çıkarıcı dayama',               5,  null),
+    ('Dikey Kalıplar', 14, 'Yörük dikey ara maşon',             1,  null),
+    ('Yatay Kalıplar', 1,  'Yatay zımba',                       19, 10),
+    ('Yatay Kalıplar', 2,  'Ara maşon 800',                     20, 3),
+    ('Yatay Kalıplar', 3,  'Ara maşon 260',                     2,  5),
+    ('Yatay Kalıplar', 4,  'Ring 167',                          0,  5),
+    ('Yatay Kalıplar', 5,  'Ring 169',                          11, 5),
+    ('Yatay Kalıplar', 6,  'Ring 171',                          41, 5),
+    ('Yatay Kalıplar', 7,  'Ring hamili',                       1,  0),
+    ('Yatay Kalıplar', 8,  'Yatay pres tabla',                  2,  0),
+    ('Yatay Kalıplar', 9,  'Alt mantar',                        3,  1),
+    ('Yatay Kalıplar', 10, 'Sıyırıcı',                          8,  5),
+    ('Yatay Kalıplar', 11, 'Ring hamili ara uzatma parçası-1',  2,  null),
+    ('Yatay Kalıplar', 12, 'Ring hamili ara uzatma parçası-2',  2,  null),
+    ('Yatay Kalıplar', 13, 'Yatay sıyırıcı bağlantı mapası',    2,  null),
+    ('Ağız Büzme',     1,  'Çekirdek',                          3,  null),
+    ('Ağız Büzme',     2,  'Çıkarıcı mil',                      14, null),
+    ('Ağız Büzme',     3,  'Çıkarıcı kafa',                     5,  null),
+    ('Ağız Büzme',     4,  'Alt tabla',                         3,  null),
+    ('Ağız Büzme',     5,  'Üst tabla',                         0,  null),
+    ('Ağız Büzme',     6,  'Merkezleme borusu',                 9,  null),
+    ('Ağız Büzme',     7,  'Çekirdek hamili',                   4,  null)
+)
+insert into public.depo_kalemler (olcu_grubu, kategori, sira, parca, stok, min_stok)
+select g.olcu_grubu, p.kategori, p.sira, p.parca,
+       case when g.olcu_grubu = '155 MM' then p.stok_155 end,
+       case when g.olcu_grubu = '155 MM' then p.min_155 end
+from gruplar g
+cross join parcalar p
+on conflict (olcu_grubu, kategori, sira) do nothing;
+
+-- ---------------------------------------------------------------------
+-- D2) DEPO HAREKETLERİ: Her giriş / çıkış / düzeltme bir satırdır
+-- ---------------------------------------------------------------------
+create table if not exists public.depo_hareketler (
+  id          bigint generated always as identity primary key,
+  created_at  timestamptz not null default now(),
+  kalem_id    bigint references public.depo_kalemler (id) on delete set null,
+  olcu_grubu  text not null,
+  kategori    text not null,
+  parca       text not null,
+  islem       text not null check (islem in ('giris', 'cikis', 'stok', 'min', 'ad')),
+  kaynak      text not null default 'panel' check (kaynak in ('panel', 'excel')),
+  miktar      integer,
+  eski_deger  text,
+  yeni_deger  text,
+  personel    text not null check (char_length(btrim(personel)) between 2 and 80),
+  vardiya     text check (vardiya is null or vardiya in ('Gündüz', 'Gece')),
+  aciklama    text check (aciklama is null or char_length(aciklama) <= 500)
+);
+
+create index if not exists depo_hareketler_tarih_idx
+  on public.depo_hareketler (created_at desc, id desc);
+
+-- ---------------------------------------------------------------------
+-- D3) FONKSİYONLAR
+-- ---------------------------------------------------------------------
+create or replace function public.depo_kisi_kontrol(p_personel text, p_vardiya text)
+returns void
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_personel is null or char_length(btrim(p_personel)) not between 2 and 80 then
+    raise exception 'İşlem yapmadan önce adınızı girin.';
+  end if;
+  if p_vardiya is not null and p_vardiya not in ('Gündüz', 'Gece') then
+    raise exception 'Geçersiz vardiya: %', p_vardiya;
+  end if;
+end;
+$$;
+
+-- Giriş / çıkış (stoku miktar kadar artırır / azaltır)
+create or replace function public.depo_stok_hareketi(
+  p_kalem_id bigint,
+  p_yon      text,
+  p_miktar   integer,
+  p_personel text,
+  p_vardiya  text default null,
+  p_aciklama text default null
+)
+returns public.depo_kalemler
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k public.depo_kalemler;
+  v_yeni integer;
+begin
+  perform public.depo_kisi_kontrol(p_personel, p_vardiya);
+  if p_yon not in ('giris', 'cikis') then
+    raise exception 'Geçersiz işlem yönü.';
+  end if;
+  if p_miktar is null or p_miktar <= 0 or p_miktar > 1000000 then
+    raise exception 'Geçerli bir adet girin.';
+  end if;
+
+  select * into k from public.depo_kalemler where id = p_kalem_id for update;
+  if not found then
+    raise exception 'Depo kalemi bulunamadı.';
+  end if;
+  if k.stok is null then
+    raise exception 'Önce mevcut stoku girin (% henüz sayılmamış).', k.parca;
+  end if;
+
+  v_yeni := k.stok + case when p_yon = 'giris' then p_miktar else -p_miktar end;
+  if v_yeni < 0 then
+    raise exception 'Çıkış miktarı mevcut stoktan fazla (stok: %).', k.stok;
+  end if;
+
+  update public.depo_kalemler set stok = v_yeni, updated_at = now()
+  where id = k.id
+  returning * into k;
+
+  insert into public.depo_hareketler
+    (kalem_id, olcu_grubu, kategori, parca, islem, miktar, eski_deger, yeni_deger, personel, vardiya, aciklama)
+  values
+    (k.id, k.olcu_grubu, k.kategori, k.parca, p_yon, p_miktar,
+     (v_yeni - case when p_yon = 'giris' then p_miktar else -p_miktar end)::text, v_yeni::text,
+     btrim(p_personel), p_vardiya, nullif(btrim(coalesce(p_aciklama, '')), ''));
+
+  return k;
+end;
+$$;
+
+-- Stok veya minimum stok değerini doğrudan ayarlama (null = sayılmamış / minimum yok)
+create or replace function public.depo_deger_ayarla(
+  p_kalem_id bigint,
+  p_alan     text,
+  p_deger    integer,
+  p_personel text,
+  p_vardiya  text default null,
+  p_aciklama text default null
+)
+returns public.depo_kalemler
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k public.depo_kalemler;
+  v_eski integer;
+begin
+  perform public.depo_kisi_kontrol(p_personel, p_vardiya);
+  if p_alan not in ('stok', 'min') then
+    raise exception 'Geçersiz alan.';
+  end if;
+  if p_deger is not null and (p_deger < 0 or p_deger > 10000000) then
+    raise exception 'Geçerli bir pozitif tam sayı girin.';
+  end if;
+
+  select * into k from public.depo_kalemler where id = p_kalem_id for update;
+  if not found then
+    raise exception 'Depo kalemi bulunamadı.';
+  end if;
+
+  v_eski := case when p_alan = 'stok' then k.stok else k.min_stok end;
+  if v_eski is not distinct from p_deger then
+    return k; -- değişiklik yok
+  end if;
+
+  if p_alan = 'stok' then
+    update public.depo_kalemler set stok = p_deger, updated_at = now() where id = k.id returning * into k;
+  else
+    update public.depo_kalemler set min_stok = p_deger, updated_at = now() where id = k.id returning * into k;
+  end if;
+
+  insert into public.depo_hareketler
+    (kalem_id, olcu_grubu, kategori, parca, islem, eski_deger, yeni_deger, personel, vardiya, aciklama)
+  values
+    (k.id, k.olcu_grubu, k.kategori, k.parca, p_alan, v_eski::text, p_deger::text,
+     btrim(p_personel), p_vardiya, nullif(btrim(coalesce(p_aciklama, '')), ''));
+
+  return k;
+end;
+$$;
+
+-- Excel'den toplu güncelleme. p_degisiklikler: [{"id":1,"alan":"stok|min|ad","deger":...}, ...]
+-- Tamamı tek işlemde uygulanır; bir satır hatalıysa hiçbiri uygulanmaz.
+create or replace function public.depo_excel_uygula(
+  p_degisiklikler jsonb,
+  p_personel      text,
+  p_vardiya       text default null,
+  p_aciklama      text default null
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d jsonb;
+  k public.depo_kalemler;
+  v_alan text;
+  v_sayi integer;
+  v_ad text;
+  v_eski text;
+  v_yeni text;
+  v_adet integer := 0;
+begin
+  perform public.depo_kisi_kontrol(p_personel, p_vardiya);
+  if jsonb_typeof(p_degisiklikler) <> 'array' or jsonb_array_length(p_degisiklikler) > 5000 then
+    raise exception 'Geçersiz değişiklik listesi.';
+  end if;
+
+  for d in select * from jsonb_array_elements(p_degisiklikler) loop
+    v_alan := d ->> 'alan';
+    select * into k from public.depo_kalemler where id = (d ->> 'id')::bigint for update;
+    if not found then
+      raise exception 'Satır kodu bulunamadı: %', d ->> 'id';
+    end if;
+
+    if v_alan = 'ad' then
+      v_ad := btrim(coalesce(d ->> 'deger', ''));
+      if char_length(v_ad) not between 1 and 120 then
+        raise exception 'Parça adı boş veya çok uzun: %', k.id;
+      end if;
+      v_eski := k.parca;
+      v_yeni := v_ad;
+      continue when v_eski = v_yeni;
+      update public.depo_kalemler set parca = v_ad, updated_at = now() where id = k.id;
+    elsif v_alan in ('stok', 'min') then
+      v_sayi := case when d -> 'deger' is null or jsonb_typeof(d -> 'deger') = 'null'
+                     then null else (d ->> 'deger')::integer end;
+      if v_sayi is not null and (v_sayi < 0 or v_sayi > 10000000) then
+        raise exception 'Stok değeri hatalı: %', k.id;
+      end if;
+      v_eski := (case when v_alan = 'stok' then k.stok else k.min_stok end)::text;
+      v_yeni := v_sayi::text;
+      continue when v_eski is not distinct from v_yeni;
+      if v_alan = 'stok' then
+        update public.depo_kalemler set stok = v_sayi, updated_at = now() where id = k.id;
+      else
+        update public.depo_kalemler set min_stok = v_sayi, updated_at = now() where id = k.id;
+      end if;
+    else
+      raise exception 'Geçersiz alan: %', v_alan;
+    end if;
+
+    insert into public.depo_hareketler
+      (kalem_id, olcu_grubu, kategori, parca, islem, kaynak, eski_deger, yeni_deger, personel, vardiya, aciklama)
+    values
+      (k.id, k.olcu_grubu, k.kategori, case when v_alan = 'ad' then v_yeni else k.parca end,
+       v_alan, 'excel', v_eski, v_yeni,
+       btrim(p_personel), p_vardiya, nullif(btrim(coalesce(p_aciklama, '')), ''));
+    v_adet := v_adet + 1;
+  end loop;
+
+  return v_adet;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- D4) RLS + YETKİLER: Okuma serbest; yazma sadece fonksiyonlarla
+-- ---------------------------------------------------------------------
+alter table public.depo_kalemler enable row level security;
+alter table public.depo_hareketler enable row level security;
+
+drop policy if exists "depo_kalemler_okuma" on public.depo_kalemler;
+create policy "depo_kalemler_okuma"
+  on public.depo_kalemler for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "depo_hareketler_okuma" on public.depo_hareketler;
+create policy "depo_hareketler_okuma"
+  on public.depo_hareketler for select
+  to anon, authenticated
+  using (true);
+
+revoke all on public.depo_kalemler from anon, authenticated;
+revoke all on public.depo_hareketler from anon, authenticated;
+grant select on public.depo_kalemler to anon, authenticated;
+grant select on public.depo_hareketler to anon, authenticated;
+
+revoke all on function public.depo_kisi_kontrol(text, text) from public;
+revoke all on function public.depo_stok_hareketi(bigint, text, integer, text, text, text) from public;
+revoke all on function public.depo_deger_ayarla(bigint, text, integer, text, text, text) from public;
+revoke all on function public.depo_excel_uygula(jsonb, text, text, text) from public;
+grant execute on function public.depo_stok_hareketi(bigint, text, integer, text, text, text) to anon, authenticated;
+grant execute on function public.depo_deger_ayarla(bigint, text, integer, text, text, text) to anon, authenticated;
+grant execute on function public.depo_excel_uygula(jsonb, text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- D5) REALTIME
+-- ---------------------------------------------------------------------
+do $$
+declare
+  t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['depo_kalemler', 'depo_hareketler'] loop
+      if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+      ) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end;
+$$;

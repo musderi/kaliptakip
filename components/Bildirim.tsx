@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
+
 export type BildirimTuru = "basari" | "hata" | "bilgi";
 export interface BildirimVerisi {
   id: number;
@@ -41,4 +43,17 @@ export default function Bildirimler({
       ))}
     </div>
   );
+}
+
+/** Ekranın altında kısa süreli bildirimler göstermek için yardımcı kanca */
+export function useBildirimler() {
+  const [liste, setListe] = useState<BildirimVerisi[]>([]);
+  const sayac = useRef(0);
+  const bildir = useCallback((tur: BildirimTuru, mesaj: string) => {
+    const id = ++sayac.current;
+    setListe((l) => [...l.slice(-2), { id, tur, mesaj }]);
+    setTimeout(() => setListe((l) => l.filter((b) => b.id !== id)), tur === "hata" ? 7000 : 3500);
+  }, []);
+  const kapat = useCallback((id: number) => setListe((l) => l.filter((b) => b.id !== id)), []);
+  return { liste, bildir, kapat };
 }

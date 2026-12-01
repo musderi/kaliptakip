@@ -7,11 +7,13 @@ function istemci() {
   return sb;
 }
 
-function hataMesaji(hata: { message?: string; code?: string } | null): string {
+export function hataMesaji(hata: { message?: string; code?: string } | null): string {
   if (!hata) return "Bilinmeyen hata";
   const m = hata.message ?? "";
   if (m.includes("Failed to fetch") || m.includes("NetworkError"))
     return "Sunucuya ulaşılamadı. İnternet bağlantısını kontrol edin.";
+  if (hata.code === "PGRST202" || hata.code === "PGRST205" || hata.code === "42883")
+    return "Veritabanında gerekli tablo/fonksiyon yok. supabase/schema.sql dosyasını yeniden çalıştırın.";
   if (hata.code === "42P01" || m.includes("does not exist"))
     return "Veritabanı tabloları bulunamadı. supabase/schema.sql dosyasını çalıştırın.";
   if (hata.code === "23503") return "Kalıp veritabanında bulunamadı.";

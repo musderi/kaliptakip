@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEPOLAMA, KALIP_MAP, KALIPLAR, SEKMELER } from "@/lib/sabitler";
 import { olcuYaz } from "@/lib/format";
-import { getSupabase, supabaseHazir } from "@/lib/supabase";
+import { depoOku, depoYaz } from "@/lib/depolama";
+import { getSupabase } from "@/lib/supabase";
 import type { Islem, IslemDuzeltme, KalipDurum, Kategori, YeniIslem } from "@/lib/types";
 import {
   durumlariGetir,
@@ -17,30 +18,12 @@ import {
 import Bildirimler, { type BildirimTuru, type BildirimVerisi } from "./Bildirim";
 import KalipDetay from "./KalipDetay";
 import KalipIzgara from "./KalipIzgara";
-import Marka from "./Marka";
+import { KALIP_ALT_BASLIK } from "./Marka";
 import PersonelSecici from "./PersonelSecici";
+import ExcelIkon from "./ExcelIkon";
+import UstBilgi from "./UstBilgi";
 
-function depoOku(anahtar: string): string | null {
-  try {
-    return window.localStorage.getItem(anahtar);
-  } catch {
-    return null;
-  }
-}
-function depoYaz(anahtar: string, deger: string) {
-  try {
-    window.localStorage.setItem(anahtar, deger);
-  } catch {
-    /* yok say */
-  }
-}
-
-export default function Panel() {
-  if (!supabaseHazir) return <AyarEksik />;
-  return <PanelIcerik />;
-}
-
-function PanelIcerik() {
+export default function Panel({ onPanelDegistir }: { onPanelDegistir: () => void }) {
   const [sekme, setSekme] = useState<Kategori>("dikey_hamil");
   const [seciliKod, setSeciliKod] = useState<string | null>(null);
   const [durumlar, setDurumlar] = useState<Record<string, KalipDurum>>({});
@@ -274,34 +257,17 @@ function PanelIcerik() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
-      {/* Üst bilgi */}
-      <header className="zemin-yazi flex flex-wrap items-center justify-between gap-3 py-4">
-        <Marka kucuk />
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="text-xs text-sayfa-soluk">
-            Hazırlayan: <span className="font-semibold text-sayfa-metin">Mehmet Aydoğdu - Furkan Dinç</span>
-          </span>
-          <span
-            className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:flex ${
-              canli ? "border-basari/50 bg-gece/40 text-basari" : "border-sayfa-cizgi bg-gece/40 text-sayfa-soluk"
-            }`}
-            title={canli ? "Diğer cihazlardaki kayıtlar anında görünür" : "Canlı bağlantı kuruluyor…"}
-          >
-            <span className={`h-2 w-2 rounded-full ${canli ? "animate-pulse bg-basari" : "bg-sayfa-soluk"}`} />
-            {canli ? "Canlı" : "Bağlanıyor"}
-          </span>
-          <button
-            type="button"
-            onClick={excelAktar}
-            disabled={excelYukleniyor}
-            className="flex items-center gap-2 rounded-xl border border-basari/60 bg-gece/70 px-3.5 py-2.5 text-sm font-bold text-basari backdrop-blur transition hover:bg-gece/90 disabled:opacity-60"
-          >
-            <ExcelIkon />
-            {excelYukleniyor ? "Hazırlanıyor…" : "Excel'e Aktar"}
-          </button>
-        </div>
-      </header>
-      <div aria-hidden className="h-0.5 rounded-full bg-gradient-to-r from-vurgu via-mor to-magenta" />
+      <UstBilgi altBaslik={KALIP_ALT_BASLIK} canli={canli} onPanelDegistir={onPanelDegistir}>
+        <button
+          type="button"
+          onClick={excelAktar}
+          disabled={excelYukleniyor}
+          className="yazdirma-gizle flex items-center gap-2 rounded-xl border border-basari/60 bg-gece/70 px-3.5 py-2.5 text-sm font-bold text-basari backdrop-blur transition hover:bg-gece/90 disabled:opacity-60"
+        >
+          <ExcelIkon />
+          {excelYukleniyor ? "Hazırlanıyor…" : "Excel'e Aktar"}
+        </button>
+      </UstBilgi>
 
       {/* Personel seçimi */}
       <div
@@ -399,34 +365,5 @@ function PanelIcerik() {
 
       <Bildirimler liste={bildirimler} onKapat={(id) => setBildirimler((l) => l.filter((b) => b.id !== id))} />
     </div>
-  );
-}
-
-function ExcelIkon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
-      <path d="M8 8l8 8M16 8l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function AyarEksik() {
-  return (
-    <main className="flex min-h-dvh items-center justify-center px-4">
-      <div className="w-full max-w-lg rounded-2xl border border-cizgi bg-kart p-6">
-        <Marka />
-        <h2 className="mt-6 text-lg font-bold text-uyari">Supabase bağlantısı yapılandırılmamış</h2>
-        <p className="mt-2 text-sm text-soluk">
-          Aşağıdaki ortam değişkenlerini <code className="text-metin">.env.local</code> dosyasına (yerel) veya
-          Vercel → Project Settings → Environment Variables bölümüne ekleyip yeniden deploy edin:
-        </p>
-        <pre className="mt-3 overflow-x-auto rounded-xl bg-zemin p-3 font-mono text-xs text-metin">
-          {`NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-NEXT_PUBLIC_ATOLYE_PIN=...`}
-        </pre>
-      </div>
-    </main>
   );
 }
