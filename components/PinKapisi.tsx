@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { DEPOLAMA } from "@/lib/sabitler";
-import Marka from "./Marka";
+import SinerjiLogo from "./SinerjiLogo";
 
 const PIN = (process.env.NEXT_PUBLIC_ATOLYE_PIN ?? "").trim();
 
@@ -52,7 +52,11 @@ export default function PinKapisi({ children }: { children: ReactNode }) {
         onSubmit={gonder}
         className="animasyon-giris w-full max-w-sm rounded-2xl border border-cizgi bg-kart p-6 shadow-2xl"
       >
-        <Marka />
+        <div className="flex flex-col items-center text-center">
+          <SinerjiLogo className="h-12 w-auto text-white" />
+          <h1 className="mt-4 text-lg font-extrabold tracking-wide text-white">SİNERJİ YÜKSEK TEKNOLOJİ</h1>
+          <p className="text-sm text-soluk">Üretim • Torna Hattı — Kalıp Yönetim Paneli</p>
+        </div>
         <div className="mt-8">
           <label htmlFor="pin" className="mb-2 block text-sm font-medium text-soluk">
             Atölye PIN Kodu

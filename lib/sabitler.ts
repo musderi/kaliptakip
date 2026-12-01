@@ -54,4 +54,5 @@ export const DEPOLAMA = {
   personel: "kaliptakip.personel",
   pin: "kaliptakip.pin",
   sekme: "kaliptakip.sekme",
+  giris: "kaliptakip.giris",
 } as const;

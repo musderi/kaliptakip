@@ -59,3 +59,68 @@ select option {
 .animasyon-giris {
   animation: giris 0.2s ease-out;
 }
+
+/* ---------------- Sinerji giriş efekti ---------------- */
+.giris-goruldu #giris-efekti {
+  display: none;
+}
+
+.giris-zemin {
+  background-color: #171759;
+  background-image:
+    linear-gradient(115deg, transparent 0 38%, rgb(255 255 255 / 0.035) 38% 52%, transparent 52%),
+    linear-gradient(115deg, transparent 0 58%, rgb(255 255 255 / 0.03) 58% 74%, transparent 74%),
+    linear-gradient(115deg, transparent 0 80%, rgb(0 0 0 / 0.12) 80% 100%),
+    radial-gradient(ellipse at 50% 45%, #1e2470 0%, #171759 60%, #120f4c 100%);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s ease;
+}
+
+.giris-cikis {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.giris-halka {
+  opacity: 0;
+  animation:
+    giris-don 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite,
+    giris-belir 0.35s ease-out forwards;
+}
+
+.giris-logo {
+  opacity: 0;
+  transform: scale(0.92);
+  animation: giris-logo 0.6s ease-out 0.45s forwards;
+}
+
+@keyframes giris-don {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes giris-belir {
+  to {
+    opacity: 0.9;
+  }
+}
+
+@keyframes giris-logo {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .giris-halka {
+    animation: giris-belir 0.2s forwards;
+  }
+  .giris-logo {
+    animation-duration: 0.2s;
+    animation-delay: 0s;
+  }
+}

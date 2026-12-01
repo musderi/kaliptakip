@@ -22,6 +22,7 @@ Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (Pos
 | İşlem geçmişi | En yeniden en eskiye, ölçü farkı (+0.1) rozetiyle; **yalnızca son kayıt** düzeltilebilir/silinebilir (veritabanı RLS ile de zorunlu) |
 | Personel seçimi | 8 kayıtlı personel + "Diğer kişi" (elle isim). Seçim cihazda hatırlanır |
 | Excel'e Aktar | İki sayfalı `.xlsx`: **Güncel Durum** ve **İşlem Geçmişi** (Türkçe karakter sorunsuz) |
+| Sinerji giriş efekti | Lacivert açılış ekranı, dönen halka ve beliren logo; tarayıcı oturumu başına bir kez gösterilir (dokununca geçilir) |
 | Atölye PIN'i | `NEXT_PUBLIC_ATOLYE_PIN` tanımlıysa giriş ekranı gösterilir |
 | Mobil uyumlu | Telefonda kutucuğa dokununca detay bölümüne kayar, geçmiş kart görünümünde listelenir |
 

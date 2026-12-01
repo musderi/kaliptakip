@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import GirisEfekti from "@/components/GirisEfekti";
+import { DEPOLAMA } from "@/lib/sabitler";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,8 +19,19 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="tr">
-      <body className="min-h-dvh bg-zemin font-sans text-metin antialiased">{children}</body>
+    <html lang="tr" suppressHydrationWarning>
+      <head>
+        {/* Giriş efekti bu oturumda gösterildiyse ilk boyamadan önce gizle (yanıp sönmeyi önler) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(sessionStorage.getItem("${DEPOLAMA.giris}"))document.documentElement.classList.add("giris-goruldu")}catch(e){}`,
+          }}
+        />
+      </head>
+      <body className="min-h-dvh bg-zemin font-sans text-metin antialiased">
+        <GirisEfekti />
+        {children}
+      </body>
     </html>
   );
 }
