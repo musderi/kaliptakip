@@ -296,6 +296,36 @@ cross join parcalar p
 on conflict (olcu_grubu, kategori, sira) do nothing;
 
 -- ---------------------------------------------------------------------
+-- D1b) RİNGLER (Yatay Kalıplar): "Ring 1/2/3" + ring çapı (Ø80–180 mm)
+--      Eski "Ring 167/169/171" satırları bir kez dönüştürülür; çap eski addaki
+--      sayıdan alınır. Tekrar çalıştırmak kullanıcının girdiği çapları bozmaz.
+-- ---------------------------------------------------------------------
+alter table public.depo_kalemler add column if not exists ring_mi boolean not null default false;
+alter table public.depo_kalemler add column if not exists ring_capi integer;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'depo_kalemler_ring_capi_check') then
+    alter table public.depo_kalemler
+      add constraint depo_kalemler_ring_capi_check
+      check (ring_capi is null or (ring_mi and ring_capi between 80 and 180));
+  end if;
+end;
+$$;
+
+update public.depo_kalemler
+set ring_mi   = true,
+    ring_capi = case
+                  when substring(parca from '\m(\d{2,3})\M')::integer between 80 and 180
+                  then substring(parca from '\m(\d{2,3})\M')::integer
+                end,
+    parca     = 'Ring ' || (sira - 3),
+    updated_at = now()
+where kategori = 'Yatay Kalıplar'
+  and sira in (4, 5, 6)
+  and not ring_mi;
+
+-- ---------------------------------------------------------------------
 -- D2) DEPO HAREKETLERİ: Her giriş / çıkış / düzeltme bir satırdır
 -- ---------------------------------------------------------------------
 create table if not exists public.depo_hareketler (
@@ -305,7 +335,7 @@ create table if not exists public.depo_hareketler (
   olcu_grubu  text not null,
   kategori    text not null,
   parca       text not null,
-  islem       text not null check (islem in ('giris', 'cikis', 'stok', 'min', 'ad')),
+  islem       text not null,
   kaynak      text not null default 'panel' check (kaynak in ('panel', 'excel')),
   miktar      integer,
   eski_deger  text,
@@ -314,6 +344,12 @@ create table if not exists public.depo_hareketler (
   vardiya     text check (vardiya is null or vardiya in ('Gündüz', 'Gece')),
   aciklama    text check (aciklama is null or char_length(aciklama) <= 500)
 );
+
+-- İşlem türleri: giris, cikis, stok, min, ad (parça adı), cap (ring çapı)
+alter table public.depo_hareketler drop constraint if exists depo_hareketler_islem_check;
+alter table public.depo_hareketler
+  add constraint depo_hareketler_islem_check
+  check (islem in ('giris', 'cikis', 'stok', 'min', 'ad', 'cap'));
 
 create index if not exists depo_hareketler_tarih_idx
   on public.depo_hareketler (created_at desc, id desc);
@@ -391,7 +427,8 @@ begin
 end;
 $$;
 
--- Stok veya minimum stok değerini doğrudan ayarlama (null = sayılmamış / minimum yok)
+-- Stok, minimum stok veya ring çapını doğrudan ayarlama
+-- (p_alan: 'stok' | 'min' | 'cap'; null = sayılmamış / minimum yok / çap seçilmemiş)
 create or replace function public.depo_deger_ayarla(
   p_kalem_id bigint,
   p_alan     text,
@@ -410,7 +447,7 @@ declare
   v_eski integer;
 begin
   perform public.depo_kisi_kontrol(p_personel, p_vardiya);
-  if p_alan not in ('stok', 'min') then
+  if p_alan not in ('stok', 'min', 'cap') then
     raise exception 'Geçersiz alan.';
   end if;
   if p_deger is not null and (p_deger < 0 or p_deger > 10000000) then
@@ -422,15 +459,26 @@ begin
     raise exception 'Depo kalemi bulunamadı.';
   end if;
 
-  v_eski := case when p_alan = 'stok' then k.stok else k.min_stok end;
+  if p_alan = 'cap' then
+    if not k.ring_mi then
+      raise exception 'Ring olmayan parçaya çap girilemez.';
+    end if;
+    if p_deger is not null and p_deger not between 80 and 180 then
+      raise exception 'Ring çapı 80–180 mm arasında olmalı.';
+    end if;
+  end if;
+
+  v_eski := case p_alan when 'stok' then k.stok when 'min' then k.min_stok else k.ring_capi end;
   if v_eski is not distinct from p_deger then
     return k; -- değişiklik yok
   end if;
 
   if p_alan = 'stok' then
     update public.depo_kalemler set stok = p_deger, updated_at = now() where id = k.id returning * into k;
-  else
+  elsif p_alan = 'min' then
     update public.depo_kalemler set min_stok = p_deger, updated_at = now() where id = k.id returning * into k;
+  else
+    update public.depo_kalemler set ring_capi = p_deger, updated_at = now() where id = k.id returning * into k;
   end if;
 
   insert into public.depo_hareketler
@@ -443,7 +491,7 @@ begin
 end;
 $$;
 
--- Excel'den toplu güncelleme. p_degisiklikler: [{"id":1,"alan":"stok|min|ad","deger":...}, ...]
+-- Excel'den toplu güncelleme. p_degisiklikler: [{"id":1,"alan":"stok|min|ad|cap","deger":...}, ...]
 -- Tamamı tek işlemde uygulanır; bir satır hatalıysa hiçbiri uygulanmaz.
 create or replace function public.depo_excel_uygula(
   p_degisiklikler jsonb,
@@ -479,6 +527,9 @@ begin
     end if;
 
     if v_alan = 'ad' then
+      if k.ring_mi then
+        raise exception 'Ring adları değiştirilemez: %', k.id;
+      end if;
       v_ad := btrim(coalesce(d ->> 'deger', ''));
       if char_length(v_ad) not between 1 and 120 then
         raise exception 'Parça adı boş veya çok uzun: %', k.id;
@@ -487,19 +538,29 @@ begin
       v_yeni := v_ad;
       continue when v_eski = v_yeni;
       update public.depo_kalemler set parca = v_ad, updated_at = now() where id = k.id;
-    elsif v_alan in ('stok', 'min') then
+    elsif v_alan in ('stok', 'min', 'cap') then
       v_sayi := case when d -> 'deger' is null or jsonb_typeof(d -> 'deger') = 'null'
                      then null else (d ->> 'deger')::integer end;
       if v_sayi is not null and (v_sayi < 0 or v_sayi > 10000000) then
         raise exception 'Stok değeri hatalı: %', k.id;
       end if;
-      v_eski := (case when v_alan = 'stok' then k.stok else k.min_stok end)::text;
+      if v_alan = 'cap' then
+        if not k.ring_mi then
+          raise exception 'Ring olmayan satıra çap girilemez: %', k.id;
+        end if;
+        if v_sayi is not null and v_sayi not between 80 and 180 then
+          raise exception 'Ring çapı 80–180 olmalı: %', k.id;
+        end if;
+      end if;
+      v_eski := (case v_alan when 'stok' then k.stok when 'min' then k.min_stok else k.ring_capi end)::text;
       v_yeni := v_sayi::text;
       continue when v_eski is not distinct from v_yeni;
       if v_alan = 'stok' then
         update public.depo_kalemler set stok = v_sayi, updated_at = now() where id = k.id;
-      else
+      elsif v_alan = 'min' then
         update public.depo_kalemler set min_stok = v_sayi, updated_at = now() where id = k.id;
+      else
+        update public.depo_kalemler set ring_capi = v_sayi, updated_at = now() where id = k.id;
       end if;
     else
       raise exception 'Geçersiz alan: %', v_alan;

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { depoOku, depoYaz } from "@/lib/depolama";
-import { DEPO_KATEGORILERI, OLCU_GRUPLARI, varsayilanVardiya, type Vardiya } from "@/lib/depo/sabitler";
+import { DEPO_KATEGORILERI, OLCU_GRUPLARI, RING_KATEGORISI, varsayilanVardiya, type Vardiya } from "@/lib/depo/sabitler";
 import type { DepoHareket, DepoKalem, DepoKimlik } from "@/lib/depo/types";
 import { degerAyarla, excelUygula, hareketleriGetir, kalemleriGetir, stokHareketi, tumHareketleriGetir } from "@/lib/depo/veri";
-import { hareketMetni, kalemDurumu, kalemSirala } from "@/lib/depo/yardimci";
+import { hareketMetni, kalemDurumu, kalemSirala, ringSetiSayisi } from "@/lib/depo/yardimci";
 import { tarihYaz } from "@/lib/format";
 import { DEPOLAMA } from "@/lib/sabitler";
 import { getSupabase } from "@/lib/supabase";
@@ -13,7 +13,7 @@ import Bildirimler, { useBildirimler } from "../Bildirim";
 import { DEPO_ALT_BASLIK } from "../Marka";
 import ExcelIkon from "../ExcelIkon";
 import UstBilgi from "../UstBilgi";
-import DepoKalemSatiri, { SATIR_IZGARA } from "./DepoKalemSatiri";
+import DepoKalemSatiri, { satirIzgara } from "./DepoKalemSatiri";
 import DepoKimlikModal from "./DepoKimlikModal";
 
 const GECMIS_ADET = 300;
@@ -145,6 +145,15 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
     [kalemler, grup, kategori],
   );
 
+  // Ring çapı sütunu ve komple ring seti yalnızca Yatay Kalıplar sekmesinde
+  const ringSutunu = kategori === RING_KATEGORISI;
+  const ringSeti = useMemo(
+    () => (ringSutunu ? ringSetiSayisi(gorunenKalemler.filter((k) => k.ring_mi)) : undefined),
+    [ringSutunu, gorunenKalemler],
+  );
+  // Veritabanı ring güncellemesi (schema.sql) henüz çalıştırılmadıysa ring_mi alanı gelmez
+  const ringSemasiEksik = kalemler.length > 0 && !("ring_mi" in kalemler[0]);
+
   const gorunenHareketler = useMemo(
     () => (sadeceGrup ? hareketler.filter((h) => h.olcu_grubu === grup && h.kategori === kategori) : hareketler),
     [hareketler, sadeceGrup, grup, kategori],
@@ -191,16 +200,15 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
     }
   }
 
-  async function degerKaydet(kalem: DepoKalem, alan: "stok" | "min", deger: number | null): Promise<boolean> {
+  async function degerKaydet(kalem: DepoKalem, alan: "stok" | "min" | "cap", deger: number | null): Promise<boolean> {
     const kim = kimlikGerekli();
     if (!kim) return false;
     try {
       const yeni = await mesgulIken(kalem.id, () => degerAyarla(kalem.id, alan, deger, kim, aciklama));
       kalemGuncelle(yeni);
-      bildir(
-        "basari",
-        `${kalem.parca}: ${alan === "stok" ? "Stok" : "Minimum"} ${deger === null ? "temizlendi" : `→ ${deger}`}`,
-      );
+      const alanAdi = alan === "stok" ? "Stok" : alan === "min" ? "Minimum" : "Ring çapı";
+      const gosterim = alan === "cap" && deger !== null ? `Ø${deger}` : String(deger);
+      bildir("basari", `${kalem.parca}: ${alanAdi} ${deger === null ? "temizlendi" : `→ ${gosterim}`}`);
       setAciklama("");
       void yenile();
       return true;
@@ -420,10 +428,30 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
           </div>
           <span className="text-xs text-soluk">{gorunenKalemler.length} parça</span>
         </div>
+        {ringSutunu && ringSeti !== undefined && (
+          <div className="mx-4 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-mor/60 bg-gradient-to-r from-lapis/60 via-mor/40 to-magenta/30 px-4 py-2.5 sm:mx-5">
+            <span className="text-xs font-semibold uppercase tracking-wider text-krem/80">Komple ring seti</span>
+            {ringSeti === null ? (
+              <span className="text-sm font-bold text-uyari">Ölçü / sayım bekliyor</span>
+            ) : (
+              <span className="font-mono text-xl font-extrabold text-white">{ringSeti} set</span>
+            )}
+            <span className="text-xs text-soluk">
+              Ring 1–3&apos;ün tamamı sayılıp çapı seçilince en az stoklu ring kadar set hesaplanır.
+            </span>
+          </div>
+        )}
+        {ringSutunu && ringSemasiEksik && (
+          <p className="mx-4 mb-3 rounded-lg border border-uyari/60 bg-uyari/10 px-3 py-2 text-sm text-uyari sm:mx-5">
+            Ring çapı özelliği için veritabanını güncelleyin: Supabase SQL Editor&apos;de supabase/schema.sql dosyasını
+            yeniden çalıştırın.
+          </p>
+        )}
         <div
-          className={`hidden border-t border-cizgi bg-zemin/40 px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-soluk ${SATIR_IZGARA}`}
+          className={`hidden border-t border-cizgi bg-zemin/40 px-5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-soluk ${satirIzgara(ringSutunu)}`}
         >
           <span>Parça</span>
+          {ringSutunu && <span className="text-center">Ring çapı (mm)</span>}
           <span className="text-center">Stok</span>
           <span className="text-center">Min.</span>
           <span>Durum</span>
@@ -445,6 +473,7 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
               key={k.id}
               kalem={k}
               mesgul={mesgul.has(k.id)}
+              ringSutunu={ringSutunu}
               onDegerAyarla={degerKaydet}
               onHareket={hareketYap}
               onHata={(m) => bildir("hata", m)}

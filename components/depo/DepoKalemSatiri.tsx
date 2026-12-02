@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
+import { RING_CAP_MAX, RING_CAP_MIN } from "@/lib/depo/sabitler";
 import { adetCozumle, DURUM_ETIKET, kalemDurumu } from "@/lib/depo/yardimci";
 import type { DepoKalem, KalemDurumu } from "@/lib/depo/types";
 
@@ -12,18 +13,25 @@ const DURUM_RENK: Record<KalemDurumu, string> = {
 };
 
 /** Masaüstünde tablo satırı, telefonda kart gibi görünen ortak ızgara düzeni */
-export const SATIR_IZGARA =
-  "md:grid md:grid-cols-[minmax(0,2.4fr)_88px_88px_128px_minmax(0,2.2fr)] md:items-center md:gap-3";
+export function satirIzgara(ringSutunu: boolean): string {
+  return ringSutunu
+    ? "md:grid md:grid-cols-[minmax(0,2fr)_112px_88px_88px_128px_minmax(0,2.2fr)] md:items-center md:gap-3"
+    : "md:grid md:grid-cols-[minmax(0,2.4fr)_88px_88px_128px_minmax(0,2.2fr)] md:items-center md:gap-3";
+}
+
+const CAP_SECENEKLERI = Array.from({ length: RING_CAP_MAX - RING_CAP_MIN + 1 }, (_, i) => RING_CAP_MIN + i);
 
 interface Props {
   kalem: DepoKalem;
   mesgul: boolean;
-  onDegerAyarla: (kalem: DepoKalem, alan: "stok" | "min", deger: number | null) => Promise<boolean>;
+  /** Yatay Kalıplar sekmesinde "Ring çapı" sütunu gösterilir */
+  ringSutunu: boolean;
+  onDegerAyarla: (kalem: DepoKalem, alan: "stok" | "min" | "cap", deger: number | null) => Promise<boolean>;
   onHareket: (kalem: DepoKalem, yon: "giris" | "cikis", miktar: number) => Promise<boolean>;
   onHata: (mesaj: string) => void;
 }
 
-export default function DepoKalemSatiri({ kalem, mesgul, onDegerAyarla, onHareket, onHata }: Props) {
+export default function DepoKalemSatiri({ kalem, mesgul, ringSutunu, onDegerAyarla, onHareket, onHata }: Props) {
   const durum = kalemDurumu(kalem);
   const [adet, setAdet] = useState("1");
 
@@ -46,7 +54,7 @@ export default function DepoKalemSatiri({ kalem, mesgul, onDegerAyarla, onHareke
 
   return (
     <div
-      className={`border-t border-cizgi/60 px-4 py-3 sm:px-5 ${SATIR_IZGARA} ${
+      className={`border-t border-cizgi/60 px-4 py-3 sm:px-5 ${satirIzgara(ringSutunu)} ${
         durum === "kritik" ? "bg-red-600/[0.07]" : ""
       }`}
     >
@@ -59,6 +67,32 @@ export default function DepoKalemSatiri({ kalem, mesgul, onDegerAyarla, onHareke
           {DURUM_ETIKET[durum]}
         </span>
       </div>
+
+      {/* Ring çapı (yalnızca Yatay Kalıplar sekmesinde) */}
+      {ringSutunu &&
+        (kalem.ring_mi ? (
+          <label className="mt-2 flex items-center gap-2 md:mt-0 md:block">
+            <span className="w-20 shrink-0 text-xs font-semibold text-soluk md:sr-only">Ring çapı</span>
+            <select
+              value={kalem.ring_capi ?? ""}
+              disabled={mesgul}
+              onChange={(e) => onDegerAyarla(kalem, "cap", e.target.value === "" ? null : Number(e.target.value))}
+              aria-label={`${kalem.parca} ring çapı (mm)`}
+              className={`w-full min-w-0 rounded-lg border bg-zemin px-2 py-2 text-center font-mono text-base font-bold outline-none transition focus:border-vurgu focus:ring-2 focus:ring-vurgu/40 disabled:opacity-60 ${
+                kalem.ring_capi ? "border-cizgi text-metin" : "border-uyari/70 text-uyari"
+              }`}
+            >
+              <option value="">Seç</option>
+              {CAP_SECENEKLERI.map((c) => (
+                <option key={c} value={c}>
+                  Ø{c}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <span className="hidden text-center text-soluk md:block">—</span>
+        ))}
 
       {/* Stok + Min (telefonda yan yana) */}
       <div className="mt-2 grid grid-cols-2 gap-2 md:contents">

@@ -67,7 +67,7 @@ export async function stokHareketi(
 
 export async function degerAyarla(
   kalemId: number,
-  alan: "stok" | "min",
+  alan: "stok" | "min" | "cap",
   deger: number | null,
   kimlik: DepoKimlik,
   aciklama: string,

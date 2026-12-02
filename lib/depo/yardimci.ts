@@ -43,7 +43,22 @@ export function hareketMetni(h: DepoHareket): string {
       return `${on}Minimum: ${bos(h.eski_deger)} → ${bos(h.yeni_deger)}`;
     case "ad":
       return `${on}Parça adı: ${bos(h.eski_deger)} → ${bos(h.yeni_deger)}`;
+    case "cap":
+      return `${on}Ring çapı: ${capYaz(h.eski_deger)} → ${capYaz(h.yeni_deger)}`;
   }
+}
+
+const capYaz = (v: string | null) => (v === null || v === "" ? "—" : `Ø${v}`);
+
+/**
+ * Komple ring seti: bir ölçü grubundaki tüm ringlerin stoğu sayılmış ve çapı seçilmişse
+ * en az stoklu ring kadar set; aksi halde null ("Ölçü / sayım bekliyor").
+ * Grupta ring yoksa undefined.
+ */
+export function ringSetiSayisi(ringler: DepoKalem[]): number | null | undefined {
+  if (ringler.length === 0) return undefined;
+  if (ringler.some((r) => r.stok === null || r.ring_capi === null || r.ring_capi === undefined)) return null;
+  return Math.min(...ringler.map((r) => r.stok as number));
 }
 
 /** Boş → null, geçerli pozitif tam sayı → sayı, aksi halde undefined (geçersiz) */

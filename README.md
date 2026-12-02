@@ -46,8 +46,9 @@ Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (Pos
 | Özet | Kayıtlı toplam stok · Minimum altı · Sayım bekleyen; kritik kalemler grup/kategori düğmelerinde kırmızı rozetle gösterilir |
 | Stok tablosu | Stok ve minimum stok yerinde düzenlenir (Enter); adet girip **+ Giriş / − Çıkış** |
 | Durum | Sayım bekliyor (stok boş) · Min. yok · **Kritik** (stok < minimum) · Normal |
+| Ringler | Yatay Kalıplar'da **Ring 1 / 2 / 3** satırlarına çap seçilir (Ø80–180 mm); "Komple ring seti" = üç ringin tamamı sayılıp çapı seçilince en az stoklu ring kadar set, aksi halde "Ölçü / sayım bekliyor". Çap değişiklikleri de geçmişe yazılır |
 | İşlemi yapan | Panele girerken ad + vardiya (Gündüz/Gece) zorunlu; isteğe bağlı açıklama bir sonraki işleme eklenir |
-| Excel ve rapor merkezi | Stok dosyası (.xlsx) indir → Excel'de düzenle → **Excel / CSV yükle** (onaylı, tek seferde); tüm hareketler Excel; Yazdır / PDF |
+| Excel ve rapor merkezi | Stok dosyası (.xlsx, "Ring çapı (mm)" sütunu dahil) indir → Excel'de düzenle → **Excel / CSV yükle** (onaylı, tek seferde; ring adları değiştirilemez, ring olmayan satıra çap girilemez); tüm hareketler Excel; Yazdır / PDF |
 | İşlem geçmişi | Tarih, grup/parça, işlem, personel/vardiya, açıklama; son 300 hareket, tamamı Excel'de |
 | Çok cihaz | Veriler Supabase'de; değişiklikler tüm cihazlarda anında görünür |
 

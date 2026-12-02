@@ -8,10 +8,14 @@ export interface DepoKalem {
   parca: string;
   stok: number | null;
   min_stok: number | null;
+  /** Yatay Kalıplar'daki Ring 1/2/3 satırları (şema güncellenmemişse tanımsız gelir) */
+  ring_mi?: boolean;
+  /** Ring çapı (mm), Ø80–180; seçilmemişse null */
+  ring_capi?: number | null;
   updated_at: string;
 }
 
-export type HareketIslem = "giris" | "cikis" | "stok" | "min" | "ad";
+export type HareketIslem = "giris" | "cikis" | "stok" | "min" | "ad" | "cap";
 
 export interface DepoHareket {
   id: number;
@@ -40,7 +44,7 @@ export type KalemDurumu = "sayim" | "minyok" | "kritik" | "normal";
 
 export interface ExcelDegisiklik {
   id: number;
-  alan: "ad" | "stok" | "min";
+  alan: "ad" | "stok" | "min" | "cap";
   deger: string | number | null;
   /** Onay penceresinde gösterilecek açıklama */
   etiket: string;

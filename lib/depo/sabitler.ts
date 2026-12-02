@@ -13,6 +13,11 @@ export const DEPO_KATEGORILERI = ["Dikey Kalıplar", "Yatay Kalıplar", "Ağız 
 
 export const VARDIYALAR = ["Gündüz", "Gece"] as const;
 
+/** Ring çapı seçim aralığı (mm) */
+export const RING_CAP_MIN = 80;
+export const RING_CAP_MAX = 180;
+export const RING_KATEGORISI = "Yatay Kalıplar";
+
 export type DepoKategori = (typeof DEPO_KATEGORILERI)[number];
 export type Vardiya = (typeof VARDIYALAR)[number];
 

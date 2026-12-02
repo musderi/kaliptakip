@@ -1,11 +1,12 @@
 import type { CellValue } from "exceljs";
 import { bicimlendir, dosyaIndir, type Sutun } from "../excel";
 import { tarihYaz } from "../format";
+import { RING_CAP_MAX, RING_CAP_MIN } from "./sabitler";
 import { hareketMetni, kalemDurumu, kalemSirala } from "./yardimci";
 import type { DepoHareket, DepoKalem, ExcelDegisiklik } from "./types";
 
 /** Stok şablonunun sabit başlıkları. Yükleme sırasında birebir aranır. */
-export const STOK_BASLIKLARI = ["Satır kodu", "Ölçü grubu", "Kategori", "Parça", "Stok", "Minimum stok"];
+export const STOK_BASLIKLARI = ["Satır kodu", "Ölçü grubu", "Kategori", "Parça", "Stok", "Minimum stok", "Ring çapı (mm)"];
 
 const XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -32,6 +33,7 @@ export async function stokExcelIndir(kalemler: DepoKalem[]): Promise<void> {
     { header: STOK_BASLIKLARI[3], key: "parca", width: 42 },
     { header: STOK_BASLIKLARI[4], key: "stok", width: 10 },
     { header: STOK_BASLIKLARI[5], key: "min", width: 14 },
+    { header: STOK_BASLIKLARI[6], key: "cap", width: 15 },
   ];
   sayfa.columns = sutunlar.map(({ header, key, width }) => ({ header, key, width }));
   for (const k of [...kalemler].sort(kalemSirala)) {
@@ -42,9 +44,16 @@ export async function stokExcelIndir(kalemler: DepoKalem[]): Promise<void> {
       parca: k.parca,
       stok: k.stok ?? "",
       min: k.min_stok ?? "",
+      cap: k.ring_mi ? (k.ring_capi ?? "") : "",
     });
     if (kalemDurumu(k) === "kritik") {
       satir.getCell("stok").font = { bold: true, color: { argb: "FFB42318" } };
+    }
+    if (k.ring_mi) {
+      // Ring adları sabit (Ring 1/2/3); çap hücresi düzenlenebilir
+      satir.getCell("parca").font = { color: { argb: "FF64748B" } };
+    } else {
+      satir.getCell("cap").fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
     }
   }
   bicimlendir(sayfa, sutunlar);
@@ -61,6 +70,7 @@ export async function stokExcelIndir(kalemler: DepoKalem[]): Promise<void> {
     "• Yalnızca 'Parça', 'Stok' ve 'Minimum stok' sütunlarını düzenleyin.",
     "• 'Satır kodu', 'Ölçü grubu' ve 'Kategori' sütunlarını değiştirmeyin; satır eklemeyin.",
     "• Boş stok = henüz sayılmamış, boş minimum = minimum tanımlı değil.",
+    `• 'Ring çapı (mm)' yalnızca Yatay Kalıplar'daki Ring 1/2/3 satırlarına girilir (${RING_CAP_MIN}–${RING_CAP_MAX}); ring adları değiştirilemez.`,
     "• Dosyayı panelde 'Excel / CSV yükle' ile geri yükleyin; değişiklikler onayınızla uygulanır",
     "  ve her biri işlem geçmişine adınızla kaydedilir.",
   ].forEach((t, i) => {
@@ -225,9 +235,27 @@ export function degisiklikleriHesapla(satirlar: Hucre[][], kalemler: DepoKalem[]
     const stok = sayi(a[4]);
     const min = sayi(a[5]);
 
+    // Ring çapı: yalnızca ring satırlarında, 80–180; ring adları değiştirilemez
+    const capHucre = String(a[6] ?? "").trim();
+    let cap: number | null = null;
+    if (k.ring_mi) {
+      cap = sayi(a[6]);
+      if (cap !== null && (cap < RING_CAP_MIN || cap > RING_CAP_MAX))
+        throw new Error(`Ring çapı ${RING_CAP_MIN}–${RING_CAP_MAX} olmalı: ${kod}`);
+    } else if (capHucre !== "") {
+      throw new Error(`Ring olmayan satıra çap girilemez: ${kod}`);
+    }
+
     const yer = `${k.olcu_grubu} / ${k.kategori} / ${k.parca}`;
     const goster = (v: number | null) => (v === null ? "—" : String(v));
-    if (parca !== k.parca)
+    if (k.ring_mi && cap !== (k.ring_capi ?? null))
+      sonuc.push({
+        id: k.id,
+        alan: "cap",
+        deger: cap,
+        etiket: `${yer}: Ring çapı ${k.ring_capi ? `Ø${k.ring_capi}` : "—"} → ${cap ? `Ø${cap}` : "—"}`,
+      });
+    if (parca !== k.parca && !k.ring_mi)
       sonuc.push({ id: k.id, alan: "ad", deger: parca, etiket: `${yer}: Parça adı → ${parca}` });
     if (stok !== k.stok)
       sonuc.push({ id: k.id, alan: "stok", deger: stok, etiket: `${yer}: Stok ${goster(k.stok)} → ${goster(stok)}` });
