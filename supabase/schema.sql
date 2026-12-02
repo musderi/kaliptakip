@@ -256,7 +256,7 @@ parcalar (kategori, sira, parca, stok_155, min_155) as (
     ('Dikey Kalıplar', 2,  'Ön dolum zımba',                    6,  5),
     ('Dikey Kalıplar', 3,  'Dikey ara maşon',                   7,  3),
     ('Dikey Kalıplar', 4,  'Ön dolum ara maşon',                3,  2),
-    ('Dikey Kalıplar', 5,  '155 çekirdek',                      5,  2),
+    ('Dikey Kalıplar', 5,  'Çekirdek',                          5,  2),
     ('Dikey Kalıplar', 6,  'Üst kapak',                         12, 5),
     ('Dikey Kalıplar', 7,  'Sıyırıcı',                          9,  5),
     ('Dikey Kalıplar', 8,  'Hamil',                             2,  5),
@@ -324,6 +324,11 @@ set ring_mi   = true,
 where kategori = 'Yatay Kalıplar'
   and sira in (4, 5, 6)
   and not ring_mi;
+
+-- "155 çekirdek" parçasının adı tüm ölçü gruplarında "Çekirdek" olarak düzeltildi (prototip v6)
+update public.depo_kalemler
+set parca = 'Çekirdek', updated_at = now()
+where parca ~* '^155\s+çekirdek$';
 
 -- ---------------------------------------------------------------------
 -- D2) DEPO HAREKETLERİ: Her giriş / çıkış / düzeltme bir satırdır
