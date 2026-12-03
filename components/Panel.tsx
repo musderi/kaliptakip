@@ -257,7 +257,7 @@ export default function Panel({ onPanelDegistir }: { onPanelDegistir: () => void
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
-      <UstBilgi altBaslik={KALIP_ALT_BASLIK} canli={canli} onPanelDegistir={onPanelDegistir}>
+      <UstBilgi altBaslik={KALIP_ALT_BASLIK} onPanelDegistir={onPanelDegistir}>
         <button
           type="button"
           onClick={excelAktar}

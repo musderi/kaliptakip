@@ -3,30 +3,20 @@ import Marka from "./Marka";
 
 interface Props {
   altBaslik: string;
-  canli: boolean;
   onPanelDegistir: () => void;
   /** Panele özel ek düğmeler (ör. Excel'e Aktar) */
   children?: ReactNode;
 }
 
 /** Kalıp ve Depo panellerinin ortak üst bilgisi */
-export default function UstBilgi({ altBaslik, canli, onPanelDegistir, children }: Props) {
+export default function UstBilgi({ altBaslik, onPanelDegistir, children }: Props) {
   return (
     <>
       <header className="zemin-yazi flex flex-wrap items-center justify-between gap-3 py-4">
         <Marka kucuk altBaslik={altBaslik} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs text-sayfa-soluk">
-            Hazırlayan: <span className="font-semibold text-sayfa-metin">Mehmet Aydoğdu - Furkan Dinç</span>
-          </span>
-          <span
-            className={`yazdirma-gizle hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium sm:flex ${
-              canli ? "border-basari/50 bg-gece/40 text-basari" : "border-sayfa-cizgi bg-gece/40 text-sayfa-soluk"
-            }`}
-            title={canli ? "Diğer cihazlardaki kayıtlar anında görünür" : "Canlı bağlantı kuruluyor…"}
-          >
-            <span className={`h-2 w-2 rounded-full ${canli ? "animate-pulse bg-basari" : "bg-sayfa-soluk"}`} />
-            {canli ? "Canlı" : "Bağlanıyor"}
+            Hazırlayan: <span className="font-semibold text-sayfa-metin">Furkan Dinç - Mehmet Aydoğdu</span>
           </span>
           {children}
           <button

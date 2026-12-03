@@ -106,7 +106,7 @@ export default function PanelSecici({ onSec }: { onSec: (p: PanelTuru) => void }
         style={animStil(0)}
       >
         <span className="rounded-full border border-white/15 bg-gece/65 px-4 py-1.5 text-[11px] text-sayfa-soluk backdrop-blur-md sm:text-xs">
-          Hazırlayan: <span className="font-semibold text-white">Mehmet Aydoğdu - Furkan Dinç</span>
+          Hazırlayan: <span className="font-semibold text-white">Furkan Dinç - Mehmet Aydoğdu</span>
         </span>
       </footer>
     </main>

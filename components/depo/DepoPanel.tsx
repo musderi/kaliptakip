@@ -288,7 +288,7 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
-      <UstBilgi altBaslik={DEPO_ALT_BASLIK} canli={canli} onPanelDegistir={onPanelDegistir} />
+      <UstBilgi altBaslik={DEPO_ALT_BASLIK} onPanelDegistir={onPanelDegistir} />
 
       {/* İşlemi yapan + açıklama */}
       <section className="mt-4 flex flex-col gap-3 rounded-2xl border border-cizgi bg-kart p-3 sm:p-4 lg:flex-row lg:items-center">
