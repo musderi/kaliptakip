@@ -32,6 +32,26 @@ export interface DepoHareket {
   personel: string;
   vardiya: Vardiya | null;
   aciklama: string | null;
+  /** Geçmişte "hatalı işlem" olarak işaretlenmiş mi (şema güncellenmemişse tanımsız) */
+  hatali?: boolean;
+  hatali_isaretleyen?: string | null;
+  hatali_tarih?: string | null;
+}
+
+/** İşlem geçmişi filtreleri (boş = filtre yok) */
+export interface HareketFiltresi {
+  /** "YYYY-MM-DD" (İstanbul saatiyle gün) */
+  gun: string;
+  personel: string;
+  hatali: "" | "evet" | "hayir";
+  /** Yalnızca seçili ölçü grubu / kategori */
+  grup: string | null;
+  kategori: string | null;
+}
+
+export interface Secenek {
+  deger: string;
+  adet: number;
 }
 
 /** Depo panelinde işlemi yapan kişi */

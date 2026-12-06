@@ -359,6 +359,31 @@ alter table public.depo_hareketler
 create index if not exists depo_hareketler_tarih_idx
   on public.depo_hareketler (created_at desc, id desc);
 
+-- Hatalı işlem işareti (geçmişteki kutucuk). Kaydın kendisi değişmez, sadece işaretlenir.
+alter table public.depo_hareketler add column if not exists hatali boolean not null default false;
+alter table public.depo_hareketler add column if not exists hatali_isaretleyen text;
+alter table public.depo_hareketler add column if not exists hatali_tarih timestamptz;
+
+create index if not exists depo_hareketler_personel_idx
+  on public.depo_hareketler (personel, created_at desc);
+create index if not exists depo_hareketler_hatali_idx
+  on public.depo_hareketler (created_at desc) where hatali;
+
+-- Geçmiş tablosundaki başlık filtreleri için seçenek listeleri
+create or replace view public.depo_hareket_gunleri
+with (security_invoker = true)
+as
+select (h.created_at at time zone 'Europe/Istanbul')::date as gun, count(*)::integer as adet
+from public.depo_hareketler h
+group by 1;
+
+create or replace view public.depo_hareket_personelleri
+with (security_invoker = true)
+as
+select h.personel, count(*)::integer as adet
+from public.depo_hareketler h
+group by 1;
+
 -- ---------------------------------------------------------------------
 -- D3) FONKSİYONLAR
 -- ---------------------------------------------------------------------
@@ -584,6 +609,35 @@ begin
 end;
 $$;
 
+-- Geçmişteki bir işlemi "hatalı" olarak işaretleme / işareti kaldırma
+create or replace function public.depo_hareket_hatali(
+  p_hareket_id bigint,
+  p_hatali     boolean,
+  p_personel   text,
+  p_vardiya    text default null
+)
+returns public.depo_hareketler
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  h public.depo_hareketler;
+begin
+  perform public.depo_kisi_kontrol(p_personel, p_vardiya);
+  update public.depo_hareketler
+  set hatali             = coalesce(p_hatali, false),
+      hatali_isaretleyen = case when coalesce(p_hatali, false) then btrim(p_personel) end,
+      hatali_tarih       = case when coalesce(p_hatali, false) then now() end
+  where id = p_hareket_id
+  returning * into h;
+  if not found then
+    raise exception 'İşlem kaydı bulunamadı.';
+  end if;
+  return h;
+end;
+$$;
+
 -- ---------------------------------------------------------------------
 -- D4) RLS + YETKİLER: Okuma serbest; yazma sadece fonksiyonlarla
 -- ---------------------------------------------------------------------
@@ -606,6 +660,10 @@ revoke all on public.depo_kalemler from anon, authenticated;
 revoke all on public.depo_hareketler from anon, authenticated;
 grant select on public.depo_kalemler to anon, authenticated;
 grant select on public.depo_hareketler to anon, authenticated;
+revoke all on public.depo_hareket_gunleri from anon, authenticated;
+revoke all on public.depo_hareket_personelleri from anon, authenticated;
+grant select on public.depo_hareket_gunleri to anon, authenticated;
+grant select on public.depo_hareket_personelleri to anon, authenticated;
 
 revoke all on function public.depo_kisi_kontrol(text, text) from public;
 revoke all on function public.depo_stok_hareketi(bigint, text, integer, text, text, text) from public;
@@ -614,6 +672,8 @@ revoke all on function public.depo_excel_uygula(jsonb, text, text, text) from pu
 grant execute on function public.depo_stok_hareketi(bigint, text, integer, text, text, text) to anon, authenticated;
 grant execute on function public.depo_deger_ayarla(bigint, text, integer, text, text, text) to anon, authenticated;
 grant execute on function public.depo_excel_uygula(jsonb, text, text, text) to anon, authenticated;
+revoke all on function public.depo_hareket_hatali(bigint, boolean, text, text) from public;
+grant execute on function public.depo_hareket_hatali(bigint, boolean, text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- D5) REALTIME

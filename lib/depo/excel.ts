@@ -98,11 +98,13 @@ export async function hareketExcelIndir(hareketler: DepoHareket[]): Promise<void
     { header: "Personel", key: "personel", width: 20 },
     { header: "Vardiya", key: "vardiya", width: 10 },
     { header: "Açıklama", key: "aciklama", width: 40 },
+    { header: "Hatalı işlem", key: "hatali", width: 13 },
+    { header: "Hatalı işaretleyen", key: "isaretleyen", width: 20 },
   ];
   sayfa.columns = sutunlar.map(({ header, key, width }) => ({ header, key, width }));
   const sayiMi = (v: string | null) => (v !== null && /^\d+$/.test(v) ? Number(v) : (v ?? ""));
   for (const h of hareketler) {
-    sayfa.addRow({
+    const satir = sayfa.addRow({
       tarih: tarihYaz(h.created_at),
       grup: h.olcu_grubu,
       kategori: h.kategori,
@@ -114,7 +116,10 @@ export async function hareketExcelIndir(hareketler: DepoHareket[]): Promise<void
       personel: h.personel,
       vardiya: h.vardiya ?? "",
       aciklama: h.aciklama ?? "",
+      hatali: h.hatali ? "HATALI" : "",
+      isaretleyen: h.hatali ? (h.hatali_isaretleyen ?? "") : "",
     });
+    if (h.hatali) satir.eachCell((c) => (c.font = { color: { argb: "FFB42318" } }));
   }
   bicimlendir(sayfa, sutunlar);
   const tampon = await kitap.xlsx.writeBuffer();

@@ -3,20 +3,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { depoOku, depoYaz } from "@/lib/depolama";
 import { DEPO_KATEGORILERI, OLCU_GRUPLARI, RING_KATEGORISI, varsayilanVardiya, type Vardiya } from "@/lib/depo/sabitler";
-import type { DepoHareket, DepoKalem, DepoKimlik } from "@/lib/depo/types";
-import { degerAyarla, excelUygula, hareketleriGetir, kalemleriGetir, stokHareketi, tumHareketleriGetir } from "@/lib/depo/veri";
-import { hareketMetni, kalemDurumu, kalemSirala, ringSetiSayisi } from "@/lib/depo/yardimci";
-import { tarihYaz } from "@/lib/format";
+import type { DepoKalem, DepoKimlik } from "@/lib/depo/types";
+import { degerAyarla, excelUygula, kalemleriGetir, stokHareketi, tumHareketleriGetir } from "@/lib/depo/veri";
+import { kalemDurumu, kalemSirala, ringSetiSayisi } from "@/lib/depo/yardimci";
 import { DEPOLAMA } from "@/lib/sabitler";
 import { getSupabase } from "@/lib/supabase";
 import Bildirimler, { useBildirimler } from "../Bildirim";
 import { DEPO_ALT_BASLIK } from "../Marka";
 import ExcelIkon from "../ExcelIkon";
 import UstBilgi from "../UstBilgi";
+import DepoGecmis from "./DepoGecmis";
 import DepoKalemSatiri, { satirIzgara } from "./DepoKalemSatiri";
 import DepoKimlikModal from "./DepoKimlikModal";
 
-const GECMIS_ADET = 300;
 
 export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => void }) {
   const { liste: bildirimler, bildir, kapat } = useBildirimler();
@@ -30,11 +29,11 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
   // ---- Seçim ----
   const [grup, setGrup] = useState<string>("155 MM");
   const [kategori, setKategori] = useState<string>(DEPO_KATEGORILERI[0]);
-  const [sadeceGrup, setSadeceGrup] = useState(false);
 
   // ---- Veri ----
   const [kalemler, setKalemler] = useState<DepoKalem[]>([]);
-  const [hareketler, setHareketler] = useState<DepoHareket[]>([]);
+  // İşlem geçmişi her yenilemede (realtime, yeni işlem) bu sayaç artınca tazelenir
+  const [gecmisSurum, setGecmisSurum] = useState(0);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<string | null>(null);
   const [canli, setCanli] = useState(false);
@@ -67,9 +66,9 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
 
   const yenile = useCallback(async () => {
     try {
-      const [k, h] = await Promise.all([kalemleriGetir(), hareketleriGetir(GECMIS_ADET)]);
+      const k = await kalemleriGetir();
       setKalemler(k);
-      setHareketler(h);
+      setGecmisSurum((n) => n + 1);
       setHata(null);
     } catch (e) {
       setHata(e instanceof Error ? e.message : "Depo verileri alınamadı.");
@@ -153,11 +152,6 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
   );
   // Veritabanı ring güncellemesi (schema.sql) henüz çalıştırılmadıysa ring_mi alanı gelmez
   const ringSemasiEksik = kalemler.length > 0 && !("ring_mi" in kalemler[0]);
-
-  const gorunenHareketler = useMemo(
-    () => (sadeceGrup ? hareketler.filter((h) => h.olcu_grubu === grup && h.kategori === kategori) : hareketler),
-    [hareketler, sadeceGrup, grup, kategori],
-  );
 
   // ---- İşlemler ----
   function kimlikGerekli(): DepoKimlik | null {
@@ -529,84 +523,15 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
         </div>
       </section>
 
-      {/* İşlem geçmişi */}
-      <section className="mt-4 rounded-2xl border border-cizgi bg-kart">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cizgi px-4 py-3 sm:px-5">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">İşlem Geçmişi</h3>
-          <label className="yazdirma-gizle flex cursor-pointer items-center gap-2 text-xs font-semibold text-soluk">
-            <input
-              type="checkbox"
-              checked={sadeceGrup}
-              onChange={(e) => setSadeceGrup(e.target.checked)}
-              className="h-4 w-4 accent-[#3048cc]"
-            />
-            Yalnızca {grup} / {kategori}
-          </label>
-        </div>
-        {gorunenHareketler.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-soluk">
-            {yukleniyor ? "Yükleniyor…" : "Henüz kayıtlı hareket yok."}
-          </p>
-        ) : (
-          <>
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase tracking-wider text-soluk">
-                    <th className="px-5 py-2.5 font-semibold">Tarih</th>
-                    <th className="px-3 py-2.5 font-semibold">Grup / parça</th>
-                    <th className="px-3 py-2.5 font-semibold">İşlem</th>
-                    <th className="px-3 py-2.5 font-semibold">Personel / vardiya</th>
-                    <th className="px-5 py-2.5 font-semibold">Açıklama</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gorunenHareketler.map((h) => (
-                    <tr key={h.id} className="border-t border-cizgi/60 align-top">
-                      <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-metin/90">{tarihYaz(h.created_at)}</td>
-                      <td className="px-3 py-3">
-                        <div className="text-xs text-soluk">
-                          {h.olcu_grubu} / {h.kategori}
-                        </div>
-                        <div className="font-semibold text-metin">{h.parca}</div>
-                      </td>
-                      <td className={`px-3 py-3 font-semibold ${islemRengi(h.islem)}`}>{hareketMetni(h)}</td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <div className="text-metin">{h.personel}</div>
-                        <div className="text-xs text-soluk">{h.vardiya ?? "—"}</div>
-                      </td>
-                      <td className="max-w-xs px-5 py-3 text-soluk">
-                        <span className="break-words">{h.aciklama || "—"}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="divide-y divide-cizgi/60 md:hidden">
-              {gorunenHareketler.map((h) => (
-                <li key={h.id} className="px-4 py-3">
-                  <div className={`text-sm font-bold ${islemRengi(h.islem)}`}>{hareketMetni(h)}</div>
-                  <div className="mt-0.5 font-semibold text-metin">{h.parca}</div>
-                  <div className="text-xs text-soluk">
-                    {h.olcu_grubu} / {h.kategori}
-                  </div>
-                  <div className="mt-1 text-xs text-soluk">
-                    {tarihYaz(h.created_at)} • <span className="text-metin">{h.personel}</span>
-                    {h.vardiya ? ` • ${h.vardiya}` : ""}
-                  </div>
-                  {h.aciklama && <p className="mt-1 break-words text-sm text-soluk">{h.aciklama}</p>}
-                </li>
-              ))}
-            </ul>
-            {hareketler.length >= GECMIS_ADET && (
-              <p className="border-t border-cizgi/60 px-5 py-3 text-center text-xs text-soluk">
-                Son {GECMIS_ADET} hareket gösteriliyor. Tamamı için &quot;Tüm hareketler Excel&quot; düğmesini kullanın.
-              </p>
-            )}
-          </>
-        )}
-      </section>
+      {/* İşlem geçmişi (filtreli, 15'li sayfalar, hatalı işaretleme) */}
+      <DepoGecmis
+        grup={grup}
+        kategori={kategori}
+        kimlik={kimlik}
+        surum={gecmisSurum}
+        onKimlikGerekli={() => setKimlikAcik(true)}
+        onBildir={bildir}
+      />
 
       <footer className="zemin-yazi mt-10 text-center text-xs text-sayfa-soluk">
         Prototip Bölümü • Depo Yönetimi • © {new Date().getFullYear()} Sinerji Yüksek Teknoloji
@@ -630,12 +555,6 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
       <Bildirimler liste={bildirimler} onKapat={kapat} />
     </div>
   );
-}
-
-function islemRengi(islem: DepoHareket["islem"]): string {
-  if (islem === "giris") return "text-basari";
-  if (islem === "cikis") return "text-uyari";
-  return "text-vurgu-acik";
 }
 
 function OzetKart({
