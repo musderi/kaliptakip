@@ -73,7 +73,7 @@ değişiklik uygulanmaz.
    sayfaya sığar, dikey fotoğraf 2. sayfada tam boy).
 
 **Geçmiş Sevkiyatlar** listesinde (15'li sayfalar) her kaydın fotoğrafı, **Tutanak PDF** düğmesi ve
-**Prototip birimi tarafından onayla** düğmesi bulunur. Onay, onaylayan Prototip personelinin adı ve tarihiyle
+**Prototip birimi tarafından onayla** ve **Sil** düğmeleri bulunur. Silme onay penceresiyle yapılır; kayıt ve etiket fotoğrafı kalıcı olarak silinir. Onay, onaylayan Prototip personelinin adı ve tarihiyle
 kaydedilir ve sonradan indirilen PDF'e işlenir.
 
 Depolama: yalnızca sıkıştırılmış fotoğraf Supabase Storage'daki özel `sevkiyat-fotograflari` kovasında saklanır;

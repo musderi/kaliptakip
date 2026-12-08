@@ -83,3 +83,16 @@ export async function fotoIndir(yol: string): Promise<Blob> {
   if (error || !data) throw new Error(depolamaHatasi(error?.message ?? "Fotoğraf bulunamadı"));
   return data;
 }
+
+/**
+ * Sevkiyat kaydını kalıcı olarak siler, ardından etiket fotoğrafını depodan kaldırır.
+ * Fotoğraf silinemezse kayıt yine de silinmiş olur; dönüş değeri bunu bildirir.
+ */
+export async function sevkiyatSil(id: number): Promise<{ fotoSilindi: boolean }> {
+  const { data, error } = await istemci().rpc("sevkiyat_sil", { p_id: id });
+  if (error) throw new Error(hataMesaji(error));
+  const yol = typeof data === "string" ? data : null;
+  if (!yol) return { fotoSilindi: false };
+  const { error: depoHatasi } = await istemci().storage.from(FOTO_KOVASI).remove([yol]);
+  return { fotoSilindi: !depoHatasi };
+}

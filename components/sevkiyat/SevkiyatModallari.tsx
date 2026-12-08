@@ -263,3 +263,81 @@ export function PrototipOnayModal({
     </Kabuk>
   );
 }
+
+/** Geçmişten sevkiyat silme onayı */
+export function SilmeOnayModal({
+  sevkiyat,
+  onSil,
+  onKapat,
+}: {
+  sevkiyat: Sevkiyat;
+  onSil: () => Promise<void>;
+  onKapat: () => void;
+}) {
+  const [mesgul, setMesgul] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+  const no = belgeNo(sevkiyat.id, sevkiyat.created_at);
+
+  async function sil() {
+    setMesgul(true);
+    try {
+      await onSil();
+    } catch (e) {
+      setHata(e instanceof Error ? e.message : "Sevkiyat silinemedi.");
+      setMesgul(false);
+    }
+  }
+
+  return (
+    <Kabuk baslikId="sv-sil" onArkaPlan={mesgul ? undefined : onKapat}>
+      <p className="text-xs font-semibold uppercase tracking-wider text-red-300">Sevkiyatı sil</p>
+      <h2 id="sv-sil" className="mt-0.5 text-xl font-extrabold text-white">
+        {no} silinsin mi?
+      </h2>
+      <div className="mt-3 rounded-xl border border-cizgi bg-zemin/50 p-3 text-sm text-metin">
+        <p className="font-semibold text-white">
+          {sevkiyat.adet} adet {sevkiyat.parca}
+          {sevkiyat.ring_capi ? ` (Ø${sevkiyat.ring_capi})` : ""}
+        </p>
+        <p className="text-soluk">
+          {sevkiyat.olcu_grubu} / {sevkiyat.kategori} • {tarihYaz(sevkiyat.created_at)}
+        </p>
+        <p className="mt-1">
+          {sevkiyat.teslim_eden ?? sevkiyat.teslim_eden_birim} → {sevkiyat.teslim_alan} ({sevkiyat.teslim_alan_birim})
+        </p>
+      </div>
+      {sevkiyat.prototip_onay && (
+        <p className="mt-3 rounded-lg border border-uyari/60 bg-uyari/10 px-3 py-2 text-sm text-uyari">
+          Bu sevkiyat {sevkiyat.prototip_onaylayan} tarafından onaylanmış bir teslim kaydıdır.
+        </p>
+      )}
+      <p className="mt-3 text-sm text-soluk">
+        Kayıt ve etiket fotoğrafı <strong className="text-red-300">kalıcı olarak</strong> silinir; bu işlem geri alınamaz.
+        Gerekirse silmeden önce &quot;Tutanak PDF&quot; ile bir kopyasını indirin.
+      </p>
+      {hata && (
+        <p role="alert" className="mt-3 rounded-lg border border-hata/40 bg-hata/10 px-3 py-2 text-sm text-hata">
+          {hata}
+        </p>
+      )}
+      <div className="mt-5 flex gap-2">
+        <button
+          type="button"
+          onClick={onKapat}
+          disabled={mesgul}
+          className="flex-1 rounded-xl border border-cizgi py-3 text-sm font-semibold text-soluk transition hover:text-white"
+        >
+          Vazgeç
+        </button>
+        <button
+          type="button"
+          onClick={sil}
+          disabled={mesgul}
+          className="flex-1 rounded-xl bg-red-600 py-3 text-sm font-bold text-white transition hover:bg-red-500 disabled:opacity-60"
+        >
+          {mesgul ? "Siliniyor…" : "Kalıcı olarak sil"}
+        </button>
+      </div>
+    </Kabuk>
+  );
+}

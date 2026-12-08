@@ -11,13 +11,13 @@ import { DEPOLAMA } from "@/lib/sabitler";
 import { blobDataUrl, boyutYaz, fotoSikistir } from "@/lib/sevkiyat/foto";
 import { belgeNo, TESLIM_ALAN_BIRIM, TESLIM_EDEN_BIRIM } from "@/lib/sevkiyat/sabitler";
 import type { Sevkiyat, SevkiyatKimlik, SikistirilmisFoto } from "@/lib/sevkiyat/types";
-import { fotoBaglantilari, fotoIndir, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSayfasiGetir } from "@/lib/sevkiyat/veri";
+import { fotoBaglantilari, fotoIndir, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSayfasiGetir, sevkiyatSil } from "@/lib/sevkiyat/veri";
 import { getSupabase } from "@/lib/supabase";
 import Bildirimler, { useBildirimler } from "../Bildirim";
 import { SAYFA_BOYUTU, Sayfalama } from "../depo/DepoGecmis";
 import { SEVKIYAT_ALT_BASLIK } from "../Marka";
 import UstBilgi from "../UstBilgi";
-import { PrototipOnayModal, SevkiyatKimlikModal, SozlesmeModal } from "./SevkiyatModallari";
+import { PrototipOnayModal, SevkiyatKimlikModal, SilmeOnayModal, SozlesmeModal } from "./SevkiyatModallari";
 
 const secimSinifi =
   "w-full rounded-xl border border-cizgi bg-zemin px-3 py-3 text-base font-semibold text-metin outline-none transition focus:border-vurgu focus:ring-2 focus:ring-vurgu/40 disabled:opacity-50";
@@ -59,6 +59,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
   const [fotoUrl, setFotoUrl] = useState<Record<string, string>>({});
   const [surum, setSurum] = useState(0);
   const [onaylanan, setOnaylanan] = useState<Sevkiyat | null>(null);
+  const [silinen, setSilinen] = useState<Sevkiyat | null>(null);
   const [pdfMesgul, setPdfMesgul] = useState<number | null>(null);
   const istekNo = useRef(0);
   const gecmisRef = useRef<HTMLElement>(null);
@@ -231,6 +232,17 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     depoYaz(DEPOLAMA.personel, personel);
     bildir("basari", `${belgeNo(yeni.id, yeni.created_at)} Prototip birimi tarafından onaylandı.`);
     setOnaylanan(null);
+  }
+
+  async function sil() {
+    if (!silinen) return;
+    const { fotoSilindi } = await sevkiyatSil(silinen.id);
+    const no = belgeNo(silinen.id, silinen.created_at);
+    setSatirlar((l) => l.filter((x) => x.id !== silinen.id));
+    setSilinen(null);
+    setSurum((n) => n + 1);
+    if (fotoSilindi) bildir("basari", `${no} ve etiket fotoğrafı silindi.`);
+    else bildir("bilgi", `${no} silindi. Etiket fotoğrafı depodan kaldırılamadı.`);
   }
 
   function sayfayaGit(s: number) {
@@ -563,6 +575,14 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                           Prototip birimi tarafından onayla
                         </button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setSilinen(s)}
+                        className="ml-auto rounded-lg border border-red-500/50 px-3 py-1.5 text-xs font-bold text-red-300 transition hover:bg-red-600/20"
+                        aria-label={`${belgeNo(s.id, s.created_at)} sevkiyatını sil`}
+                      >
+                        🗑 Sil
+                      </button>
                     </div>
                   </div>
                 </li>
@@ -618,6 +638,8 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
           onKapat={() => setOnaylanan(null)}
         />
       )}
+
+      {silinen && <SilmeOnayModal sevkiyat={silinen} onSil={sil} onKapat={() => setSilinen(null)} />}
 
       <Bildirimler liste={bildirimler} onKapat={kapat} />
     </div>

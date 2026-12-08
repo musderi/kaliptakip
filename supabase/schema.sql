@@ -814,6 +814,25 @@ begin
 end;
 $$;
 
+-- Sevkiyat kaydını kalıcı olarak silme; silinen kaydın fotoğraf yolunu döndürür
+-- (fotoğraf, istemci tarafından Storage API ile ayrıca silinir)
+create or replace function public.sevkiyat_sil(p_id bigint)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_yol text;
+begin
+  delete from public.sevkiyatlar where id = p_id returning foto_yolu into v_yol;
+  if not found then
+    raise exception 'Sevkiyat kaydı bulunamadı (daha önce silinmiş olabilir).';
+  end if;
+  return v_yol;
+end;
+$$;
+
 alter table public.sevkiyatlar enable row level security;
 drop policy if exists "sevkiyatlar_okuma" on public.sevkiyatlar;
 create policy "sevkiyatlar_okuma" on public.sevkiyatlar for select to anon, authenticated using (true);
@@ -824,6 +843,8 @@ revoke all on function public.sevkiyat_olustur(bigint, integer, text, text, text
 revoke all on function public.sevkiyat_onayla(bigint, text) from public;
 grant execute on function public.sevkiyat_olustur(bigint, integer, text, text, text, text, integer, integer, text) to anon, authenticated;
 grant execute on function public.sevkiyat_onayla(bigint, text) to anon, authenticated;
+revoke all on function public.sevkiyat_sil(bigint) from public;
+grant execute on function public.sevkiyat_sil(bigint) to anon, authenticated;
 
 do $$
 begin
@@ -860,5 +881,11 @@ begin
   create policy "sevkiyat_foto_yukleme" on storage.objects
     for insert to anon, authenticated
     with check (bucket_id = 'sevkiyat-fotograflari' and name ~ '^[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.jpg$');
+
+  -- Silinen sevkiyatların fotoğrafları da kaldırılabilsin (depolama şişmesin)
+  drop policy if exists "sevkiyat_foto_silme" on storage.objects;
+  create policy "sevkiyat_foto_silme" on storage.objects
+    for delete to anon, authenticated
+    using (bucket_id = 'sevkiyat-fotograflari');
 end;
 $$;
