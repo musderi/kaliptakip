@@ -9,6 +9,8 @@ export interface Sevkiyat {
   adet: number;
   teslim_eden_birim: string;
   teslim_alan_birim: string;
+  /** Teslim eden Prototip personeli (eski kayıtlarda boş olabilir) */
+  teslim_eden: string | null;
   teslim_alan: string;
   aciklama: string | null;
   foto_yolu: string;
@@ -18,6 +20,14 @@ export interface Sevkiyat {
   prototip_onay: boolean;
   prototip_onaylayan: string | null;
   prototip_onay_tarihi: string | null;
+}
+
+/** Sevkiyat ekranına girişte sorulan iki taraf */
+export interface SevkiyatKimlik {
+  /** Prototip Bölümü personeli */
+  teslimEden: string;
+  /** Sıcak Dövme çalışanı */
+  teslimAlan: string;
 }
 
 /** Tarayıcıda sıkıştırılmış etiket fotoğrafı */

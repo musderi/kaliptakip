@@ -730,10 +730,17 @@ comment on table public.sevkiyatlar is 'Prototip bölümünden Sıcak Dövme bir
 
 create index if not exists sevkiyatlar_tarih_idx on public.sevkiyatlar (created_at desc, id desc);
 
+-- Teslim eden Prototip personeli (girişte seçilir; eski kayıtlarda boş olabilir)
+alter table public.sevkiyatlar add column if not exists teslim_eden text;
+
+-- Eski imza (teslim eden parametresi olmayan) kaldırılır
+drop function if exists public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text);
+
 -- Yeni sevkiyat kaydı (fotoğraf önce depolamaya yüklenir, yolu buraya verilir)
 create or replace function public.sevkiyat_olustur(
   p_kalem_id        bigint,
   p_adet            integer,
+  p_teslim_eden     text,
   p_teslim_alan     text,
   p_aciklama        text,
   p_foto_yolu       text,
@@ -750,6 +757,9 @@ declare
   k public.depo_kalemler;
   s public.sevkiyatlar;
 begin
+  if p_teslim_eden is null or char_length(btrim(p_teslim_eden)) not between 2 and 80 then
+    raise exception 'Teslim eden Prototip personelinin adını seçin.';
+  end if;
   if p_teslim_alan is null or char_length(btrim(p_teslim_alan)) not between 2 and 80 then
     raise exception 'Teslim alan çalışanın adını girin.';
   end if;
@@ -765,11 +775,11 @@ begin
   end if;
 
   insert into public.sevkiyatlar
-    (kalem_id, olcu_grubu, kategori, parca, ring_capi, adet, teslim_alan, aciklama,
+    (kalem_id, olcu_grubu, kategori, parca, ring_capi, adet, teslim_eden, teslim_alan, aciklama,
      foto_yolu, foto_genislik, foto_yukseklik, sozlesme_surumu)
   values
     (k.id, k.olcu_grubu, k.kategori, k.parca, case when k.ring_mi then k.ring_capi end, p_adet,
-     btrim(p_teslim_alan), nullif(btrim(coalesce(p_aciklama, '')), ''),
+     btrim(p_teslim_eden), btrim(p_teslim_alan), nullif(btrim(coalesce(p_aciklama, '')), ''),
      p_foto_yolu, p_foto_genislik, p_foto_yukseklik, btrim(p_sozlesme_surumu))
   returning * into s;
   return s;
@@ -810,9 +820,9 @@ create policy "sevkiyatlar_okuma" on public.sevkiyatlar for select to anon, auth
 
 revoke all on public.sevkiyatlar from anon, authenticated;
 grant select on public.sevkiyatlar to anon, authenticated;
-revoke all on function public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text) from public;
+revoke all on function public.sevkiyat_olustur(bigint, integer, text, text, text, text, integer, integer, text) from public;
 revoke all on function public.sevkiyat_onayla(bigint, text) from public;
-grant execute on function public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text) to anon, authenticated;
+grant execute on function public.sevkiyat_olustur(bigint, integer, text, text, text, text, integer, integer, text) to anon, authenticated;
 grant execute on function public.sevkiyat_onayla(bigint, text) to anon, authenticated;
 
 do $$

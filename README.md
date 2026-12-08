@@ -62,7 +62,7 @@ değişiklik uygulanmaz.
 
 ## Kalıp Dış Sevkiyat (Prototip → Sıcak Dövme)
 
-1. Sıcak Dövme çalışanı adını girer.
+1. Girişte **teslim eden** (Prototip personeli, listeden) ve **teslim alan** (Sıcak Dövme çalışanı) girilir; ikisi de tutanakta, imza alanlarında ve geçmişte yer alır.
 2. Malzemeyi **Ölçü grubu → Kategori → Malzeme** sırasıyla depo listesinden seçer, adedi yazar (isteğe bağlı not).
 3. Prototip biriminin malzemeye yapıştırdığı etiketin fotoğrafını **Fotoğraf çek / Fotoğraf yükle** ile ekler.
    Fotoğraf tarayıcıda küçültülür (en uzun kenar 1600 px, JPEG ≈ 150–350 KB; boyut sınırı yok) ve telefonun

@@ -10,7 +10,7 @@ import {
   TESLIM_ALAN_BIRIM,
   TESLIM_EDEN_BIRIM,
 } from "@/lib/sevkiyat/sabitler";
-import type { Sevkiyat } from "@/lib/sevkiyat/types";
+import type { Sevkiyat, SevkiyatKimlik } from "@/lib/sevkiyat/types";
 import PersonelSecici from "../PersonelSecici";
 
 function Kabuk({ baslikId, children, onArkaPlan }: { baslikId: string; children: ReactNode; onArkaPlan?: () => void }) {
@@ -31,7 +31,7 @@ function Kabuk({ baslikId, children, onArkaPlan }: { baslikId: string; children:
   );
 }
 
-/** Sıcak Dövme çalışanının adı (her girişte sorulur) */
+/** Girişte iki taraf sorulur: teslim eden (Prototip) ve teslim alan (Sıcak Dövme) */
 export function SevkiyatKimlikModal({
   baslangic,
   kapatilabilir,
@@ -39,20 +39,24 @@ export function SevkiyatKimlikModal({
   onKapat,
   onPanelSecimi,
 }: {
-  baslangic: string;
+  baslangic: SevkiyatKimlik;
   kapatilabilir: boolean;
-  onOnayla: (ad: string) => void;
+  onOnayla: (k: SevkiyatKimlik) => void;
   onKapat: () => void;
   onPanelSecimi: () => void;
 }) {
-  const [ad, setAd] = useState(baslangic);
-  const [uyari, setUyari] = useState(false);
-  const gecerli = ad.trim().length >= 2;
+  const [eden, setEden] = useState(baslangic.teslimEden);
+  const [alan, setAlan] = useState(baslangic.teslimAlan);
+  const [denendi, setDenendi] = useState(false);
+  const edenTamam = eden.trim().length >= 2;
+  const alanTamam = alan.trim().length >= 2;
 
   function gonder(e: FormEvent) {
     e.preventDefault();
-    if (!gecerli) return setUyari(true);
-    onOnayla(ad.trim().replace(/\s+/g, " "));
+    setDenendi(true);
+    if (!edenTamam || !alanTamam) return;
+    const temiz = (t: string) => t.trim().replace(/\s+/g, " ");
+    onOnayla({ teslimEden: temiz(eden), teslimAlan: temiz(alan) });
   }
 
   return (
@@ -60,36 +64,56 @@ export function SevkiyatKimlikModal({
       <form onSubmit={gonder}>
         <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Kalıp Dış Sevkiyat</p>
         <h2 id="sv-kimlik" className="mt-0.5 text-xl font-extrabold text-white">
-          Teslim alan çalışan
+          Teslim eden ve teslim alan
         </h2>
         <p className="mt-1 text-sm text-soluk">
-          {TESLIM_ALAN_BIRIM} biriminden malzeme teslim alacak kişinin adı. Tutanak ve geçmiş bu adla oluşturulur.
+          Malzemeyi veren Prototip personelini ve teslim alan {TESLIM_ALAN_BIRIM} çalışanını girin. Tutanak ve geçmiş bu
+          adlarla oluşturulur.
         </p>
-        <div className="mt-5 rounded-xl border border-cizgi bg-zemin/40 p-3">
+
+        {/* Teslim eden */}
+        <div
+          className={`mt-5 rounded-xl border bg-zemin/40 p-3 ${
+            denendi && !edenTamam ? "border-uyari" : "border-cizgi"
+          }`}
+        >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <label htmlFor="sv-ad" className="text-xs font-semibold uppercase tracking-wider text-soluk">
-              Ad Soyad
+            <span className="text-xs font-bold uppercase tracking-wider text-krem">1 · Teslim eden</span>
+            <span className="rounded-md bg-lapis px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_EDEN_BIRIM}</span>
+          </div>
+          <PersonelSecici deger={eden} onDegis={setEden} vurgula={denendi && !edenTamam} etiket="Prototip personeli" />
+          {denendi && !edenTamam && (
+            <p className="mt-2 text-sm text-uyari">Malzemeyi teslim eden Prototip personelini seçin.</p>
+          )}
+        </div>
+
+        {/* Teslim alan */}
+        <div
+          className={`mt-3 rounded-xl border bg-zemin/40 p-3 ${
+            denendi && !alanTamam ? "border-uyari" : "border-cizgi"
+          }`}
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label htmlFor="sv-ad" className="text-xs font-bold uppercase tracking-wider text-krem">
+              2 · Teslim alan
             </label>
-            <span className="rounded-md bg-mor/40 px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_ALAN_BIRIM}</span>
+            <span className="rounded-md bg-mor/50 px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_ALAN_BIRIM}</span>
           </div>
           <input
             id="sv-ad"
             type="text"
-            autoFocus
             autoComplete="name"
             maxLength={80}
-            value={ad}
-            onChange={(e) => {
-              setAd(e.target.value);
-              setUyari(false);
-            }}
-            placeholder="ör. Ahmet Yılmaz"
+            value={alan}
+            onChange={(e) => setAlan(e.target.value)}
+            placeholder="Sıcak Dövme çalışanının adı soyadı"
             className={`w-full rounded-xl border bg-zemin px-4 py-3 text-base text-metin outline-none focus:ring-2 ${
-              uyari ? "border-uyari focus:ring-uyari/40" : "border-cizgi focus:border-vurgu focus:ring-vurgu/40"
+              denendi && !alanTamam ? "border-uyari focus:ring-uyari/40" : "border-cizgi focus:border-vurgu focus:ring-vurgu/40"
             }`}
           />
-          {uyari && <p className="mt-2 text-sm text-uyari">Devam etmek için adınızı yazın.</p>}
+          {denendi && !alanTamam && <p className="mt-2 text-sm text-uyari">Teslim alan çalışanın adını yazın.</p>}
         </div>
+
         <button
           type="submit"
           className="mt-5 w-full rounded-xl bg-vurgu py-3 text-base font-bold text-white shadow-lg shadow-vurgu/25 transition hover:bg-vurgu-acik"
@@ -200,6 +224,11 @@ export function PrototipOnayModal({
           <p className="mt-1">
             Teslim alan: <strong>{sevkiyat.teslim_alan}</strong> ({sevkiyat.teslim_alan_birim}) • {tarihYaz(sevkiyat.created_at)}
           </p>
+          {sevkiyat.teslim_eden && (
+            <p>
+              Teslim eden: <strong>{sevkiyat.teslim_eden}</strong> ({sevkiyat.teslim_eden_birim})
+            </p>
+          )}
         </div>
         <div className="mt-4 rounded-xl border border-cizgi bg-zemin/40 p-3">
           <PersonelSecici deger={personel} onDegis={(v) => { setPersonel(v); setHata(null); }} />

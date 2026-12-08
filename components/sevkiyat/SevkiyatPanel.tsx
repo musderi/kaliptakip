@@ -10,7 +10,7 @@ import { tarihYaz } from "@/lib/format";
 import { DEPOLAMA } from "@/lib/sabitler";
 import { blobDataUrl, boyutYaz, fotoSikistir } from "@/lib/sevkiyat/foto";
 import { belgeNo, TESLIM_ALAN_BIRIM, TESLIM_EDEN_BIRIM } from "@/lib/sevkiyat/sabitler";
-import type { Sevkiyat, SikistirilmisFoto } from "@/lib/sevkiyat/types";
+import type { Sevkiyat, SevkiyatKimlik, SikistirilmisFoto } from "@/lib/sevkiyat/types";
 import { fotoBaglantilari, fotoIndir, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSayfasiGetir } from "@/lib/sevkiyat/veri";
 import { getSupabase } from "@/lib/supabase";
 import Bildirimler, { useBildirimler } from "../Bildirim";
@@ -25,9 +25,10 @@ const secimSinifi =
 export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: () => void }) {
   const { liste: bildirimler, bildir, kapat } = useBildirimler();
 
-  // ---- Teslim alan (Sıcak Dövme çalışanı) ----
-  const [ad, setAd] = useState<string | null>(null);
-  const [adTaslak, setAdTaslak] = useState<string | null>(null);
+  // ---- Teslim eden (Prototip) + teslim alan (Sıcak Dövme) ----
+  const [kimlik, setKimlik] = useState<SevkiyatKimlik | null>(null);
+  const [kimlikTaslak, setKimlikTaslak] = useState<SevkiyatKimlik | null>(null);
+  const ad = kimlik?.teslimAlan ?? null;
   const [kimlikAcik, setKimlikAcik] = useState(true);
 
   // ---- Malzeme kataloğu (depo kalemleri) ----
@@ -63,7 +64,10 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
   const gecmisRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    setAdTaslak(depoOku(DEPOLAMA.sevkiyatAd) ?? "");
+    setKimlikTaslak({
+      teslimEden: depoOku(DEPOLAMA.personel) ?? "",
+      teslimAlan: depoOku(DEPOLAMA.sevkiyatAd) ?? "",
+    });
     kalemleriGetir()
       .then((k) => setKalemler(k))
       .catch((e) => setKatalogHata(e instanceof Error ? e.message : "Malzeme listesi alınamadı."));
@@ -164,7 +168,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
 
   async function kaydet() {
     setDenendi(true);
-    if (!ad) return setKimlikAcik(true);
+    if (!kimlik) return setKimlikAcik(true);
     if (eksikler.length > 0 || !secili || !foto) {
       bildir("hata", `Eksik: ${eksikler.join(", ")}.`);
       return;
@@ -172,7 +176,14 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     setKaydediliyor(true);
     let kayit: Sevkiyat;
     try {
-      kayit = await sevkiyatOlustur({ kalemId: secili.id, adet: adetSayi, teslimAlan: ad, aciklama, foto });
+      kayit = await sevkiyatOlustur({
+        kalemId: secili.id,
+        adet: adetSayi,
+        teslimEden: kimlik.teslimEden,
+        teslimAlan: kimlik.teslimAlan,
+        aciklama,
+        foto,
+      });
     } catch (e) {
       bildir("hata", e instanceof Error ? e.message : "Sevkiyat kaydedilemedi.");
       setKaydediliyor(false);
@@ -236,29 +247,30 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
       <UstBilgi altBaslik={SEVKIYAT_ALT_BASLIK} onPanelDegistir={onPanelDegistir} />
 
-      {/* Teslim alan */}
+      {/* Teslim eden → teslim alan */}
       <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cizgi bg-kart p-3 sm:p-4">
-        <div className="flex items-center gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-mor to-magenta text-lg font-black text-white">
-            {(ad ?? "?").charAt(0).toLocaleUpperCase("tr-TR")}
-          </span>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-soluk">Teslim alan • {TESLIM_ALAN_BIRIM}</p>
-            <p className="text-base font-bold text-white">{ad ?? "—"}</p>
-          </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+          <Taraf
+            harf={kimlik?.teslimEden}
+            renk="from-vurgu to-lapis"
+            baslik={`Teslim eden • ${TESLIM_EDEN_BIRIM}`}
+            ad={kimlik?.teslimEden}
+          />
+          <span aria-hidden className="text-2xl font-black text-soluk">→</span>
+          <Taraf
+            harf={kimlik?.teslimAlan}
+            renk="from-mor to-magenta"
+            baslik={`Teslim alan • ${TESLIM_ALAN_BIRIM}`}
+            ad={kimlik?.teslimAlan}
+          />
         </div>
-        <div className="flex items-center gap-2 text-xs text-soluk">
-          <span className="rounded-lg border border-cizgi bg-zemin/60 px-2.5 py-1.5">
-            Teslim eden: <strong className="text-metin">{TESLIM_EDEN_BIRIM}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => setKimlikAcik(true)}
-            className="rounded-lg border border-cizgi px-3 py-1.5 font-semibold text-metin transition hover:border-vurgu hover:text-white"
-          >
-            Değiştir
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setKimlikAcik(true)}
+          className="rounded-lg border border-cizgi px-3 py-1.5 text-xs font-semibold text-metin transition hover:border-vurgu hover:text-white"
+        >
+          Değiştir
+        </button>
       </section>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
@@ -518,6 +530,10 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                       {s.olcu_grubu} / {s.kategori}
                     </p>
                     <p className="mt-1 text-sm text-metin">
+                      <span className="text-soluk">Teslim eden:</span> {s.teslim_eden ?? "—"}{" "}
+                      <span className="text-soluk">({s.teslim_eden_birim})</span>
+                    </p>
+                    <p className="text-sm text-metin">
                       <span className="text-soluk">Teslim alan:</span> {s.teslim_alan}{" "}
                       <span className="text-soluk">({s.teslim_alan_birim})</span>
                     </p>
@@ -569,14 +585,15 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
         Teknoloji
       </footer>
 
-      {kimlikAcik && (ad !== null || adTaslak !== null) && (
+      {kimlikAcik && (kimlik || kimlikTaslak) && (
         <SevkiyatKimlikModal
-          baslangic={ad ?? adTaslak ?? ""}
-          kapatilabilir={ad !== null}
+          baslangic={(kimlik ?? kimlikTaslak)!}
+          kapatilabilir={kimlik !== null}
           onOnayla={(yeni) => {
-            if (yeni !== ad) setSozlesmeOnay(false); // şartları onaylayan kişi değişti
-            setAd(yeni);
-            depoYaz(DEPOLAMA.sevkiyatAd, yeni);
+            if (yeni.teslimAlan !== ad) setSozlesmeOnay(false); // şartları onaylayan kişi değişti
+            setKimlik(yeni);
+            depoYaz(DEPOLAMA.sevkiyatAd, yeni.teslimAlan);
+            depoYaz(DEPOLAMA.personel, yeni.teslimEden);
             setKimlikAcik(false);
           }}
           onKapat={() => setKimlikAcik(false)}
@@ -596,7 +613,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
       {onaylanan && (
         <PrototipOnayModal
           sevkiyat={onaylanan}
-          baslangic={depoOku(DEPOLAMA.personel) ?? ""}
+          baslangic={onaylanan.teslim_eden ?? kimlik?.teslimEden ?? depoOku(DEPOLAMA.personel) ?? ""}
           onOnayla={onayla}
           onKapat={() => setOnaylanan(null)}
         />
@@ -648,5 +665,21 @@ function Secim({ etiket, children }: { etiket: string; children: ReactNode }) {
       <span className="mb-1 block text-xs font-semibold text-soluk">{etiket}</span>
       {children}
     </label>
+  );
+}
+
+function Taraf({ harf, renk, baslik, ad }: { harf?: string; renk: string; baslik: string; ad?: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${renk} text-lg font-black text-white`}
+      >
+        {(harf || "?").charAt(0).toLocaleUpperCase("tr-TR")}
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wider text-soluk">{baslik}</p>
+        <p className="truncate text-base font-bold text-white">{ad || "—"}</p>
+      </div>
+    </div>
   );
 }

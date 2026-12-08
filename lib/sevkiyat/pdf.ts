@@ -148,7 +148,8 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   y += 8;
   const beyan =
     `${SIRKET_UNVANI} bünyesinde, ${s.teslim_alan_birim} biriminden ${s.teslim_alan}, ${gun} tarihinde ` +
-    `saat ${saat} itibarıyla ${s.teslim_eden_birim}nden aşağıda bilgileri yer alan malzemeyi ödünç olarak ` +
+    `saat ${saat} itibarıyla ${s.teslim_eden_birim}nden${s.teslim_eden ? ` ${s.teslim_eden} tarafından teslim edilen,` : ""} ` +
+    `aşağıda bilgileri yer alan malzemeyi ödünç olarak ` +
     `teslim aldığını, malzeme üzerindeki etiketin fotoğrafını bu tutanağa eklediğini ve teslim şartlarını ` +
     `okuyup onayladığını beyan etmiştir.`;
   doc.setFontSize(10);
@@ -167,11 +168,15 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   const genis = (t: string, stil: Record<string, unknown> = {}): Hucre => ({ content: t, colSpan: 3, styles: stil });
   const govde: Hucre[][] = [
     [B("Belge No"), no, B("Teslim Tarihi / Saati"), `${gun} ${saat}`],
-    [B("Teslim Eden Birim"), s.teslim_eden_birim, B("Teslim Alan Birim"), s.teslim_alan_birim],
-    [B("Teslim Alan Personel"), s.teslim_alan, B("Adet"), { content: `${s.adet}`, styles: { fontStyle: "bold" } }],
+    [
+      B("Teslim Eden"),
+      s.teslim_eden ? `${s.teslim_eden}\n${s.teslim_eden_birim}` : s.teslim_eden_birim,
+      B("Teslim Alan"),
+      `${s.teslim_alan}\n${s.teslim_alan_birim}`,
+    ],
     [B("Ölçü Grubu"), s.olcu_grubu, B("Kategori"), s.kategori],
     [B("Malzeme"), { content: s.parca, styles: { fontStyle: "bold" } }, B("Ring Çapı"), s.ring_capi ? `Ø${s.ring_capi} mm` : "—"],
-    ...(s.aciklama ? [[B("Açıklama"), genis(s.aciklama)]] : []),
+    [B("Adet"), { content: `${s.adet}`, styles: { fontStyle: "bold" } }, B("Açıklama"), s.aciklama || "—"],
     [B("Teslim Şartları"), genis(`Okudum, onaylıyorum — ${s.teslim_alan}, ${gun} ${saat}`)],
     [
       B("Prototip Birimi Onayı"),
@@ -247,8 +252,12 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   imza(
     KENAR,
     `TESLİM EDEN — ${s.teslim_eden_birim.toLocaleUpperCase("tr-TR")}`,
-    s.prototip_onaylayan ?? "",
-    s.prototip_onay ? `Elektronik onay: ${tarihYaz(s.prototip_onay_tarihi)}` : "Elektronik onay bekliyor",
+    s.teslim_eden ?? s.prototip_onaylayan ?? "",
+    !s.prototip_onay
+      ? "Prototip onayı bekliyor"
+      : !s.teslim_eden || s.prototip_onaylayan === s.teslim_eden
+        ? `Elektronik onay: ${tarihYaz(s.prototip_onay_tarihi)}`
+        : `Onaylayan: ${s.prototip_onaylayan}, ${tarihYaz(s.prototip_onay_tarihi)}`,
   );
   imza(
     KENAR + kutuG + 8,

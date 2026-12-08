@@ -9,9 +9,11 @@ interface Props {
   deger: string;
   onDegis: (ad: string) => void;
   vurgula?: boolean;
+  /** Açılır menünün başlığı */
+  etiket?: string;
 }
 
-export default function PersonelSecici({ deger, onDegis, vurgula }: Props) {
+export default function PersonelSecici({ deger, onDegis, vurgula, etiket = "İşlemi Yapan" }: Props) {
   const listede = (PERSONEL_LISTESI as readonly string[]).includes(deger);
   const [digerModu, setDigerModu] = useState(!listede && deger !== "");
   const [elleAd, setElleAd] = useState(listede ? "" : deger);
@@ -29,7 +31,7 @@ export default function PersonelSecici({ deger, onDegis, vurgula }: Props) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <label htmlFor="personel" className="shrink-0 text-xs font-semibold uppercase tracking-wider text-soluk">
-        İşlemi Yapan
+        {etiket}
       </label>
       <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row">
         <select

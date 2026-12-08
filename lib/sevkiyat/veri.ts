@@ -35,6 +35,7 @@ export async function sevkiyatSayfasiGetir(
 export async function sevkiyatOlustur(girdi: {
   kalemId: number;
   adet: number;
+  teslimEden: string;
   teslimAlan: string;
   aciklama: string;
   foto: SikistirilmisFoto;
@@ -49,6 +50,7 @@ export async function sevkiyatOlustur(girdi: {
   const { data, error } = await istemci().rpc("sevkiyat_olustur", {
     p_kalem_id: girdi.kalemId,
     p_adet: girdi.adet,
+    p_teslim_eden: girdi.teslimEden,
     p_teslim_alan: girdi.teslimAlan,
     p_aciklama: girdi.aciklama.trim() || null,
     p_foto_yolu: yol,
