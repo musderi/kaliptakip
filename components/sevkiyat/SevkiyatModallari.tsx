@@ -1,0 +1,236 @@
+"use client";
+
+import { useState, type FormEvent, type ReactNode } from "react";
+import { tarihYaz } from "@/lib/format";
+import {
+  belgeNo,
+  SOZLESME_MADDELERI,
+  SOZLESME_SONU,
+  SOZLESME_SURUMU,
+  TESLIM_ALAN_BIRIM,
+  TESLIM_EDEN_BIRIM,
+} from "@/lib/sevkiyat/sabitler";
+import type { Sevkiyat } from "@/lib/sevkiyat/types";
+import PersonelSecici from "../PersonelSecici";
+
+function Kabuk({ baslikId, children, onArkaPlan }: { baslikId: string; children: ReactNode; onArkaPlan?: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-gece/70 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={baslikId}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onArkaPlan?.();
+      }}
+    >
+      <div className="animasyon-giris max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-cizgi bg-kart p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Sıcak Dövme çalışanının adı (her girişte sorulur) */
+export function SevkiyatKimlikModal({
+  baslangic,
+  kapatilabilir,
+  onOnayla,
+  onKapat,
+  onPanelSecimi,
+}: {
+  baslangic: string;
+  kapatilabilir: boolean;
+  onOnayla: (ad: string) => void;
+  onKapat: () => void;
+  onPanelSecimi: () => void;
+}) {
+  const [ad, setAd] = useState(baslangic);
+  const [uyari, setUyari] = useState(false);
+  const gecerli = ad.trim().length >= 2;
+
+  function gonder(e: FormEvent) {
+    e.preventDefault();
+    if (!gecerli) return setUyari(true);
+    onOnayla(ad.trim().replace(/\s+/g, " "));
+  }
+
+  return (
+    <Kabuk baslikId="sv-kimlik" onArkaPlan={kapatilabilir ? onKapat : undefined}>
+      <form onSubmit={gonder}>
+        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Kalıp Dış Sevkiyat</p>
+        <h2 id="sv-kimlik" className="mt-0.5 text-xl font-extrabold text-white">
+          Teslim alan çalışan
+        </h2>
+        <p className="mt-1 text-sm text-soluk">
+          {TESLIM_ALAN_BIRIM} biriminden malzeme teslim alacak kişinin adı. Tutanak ve geçmiş bu adla oluşturulur.
+        </p>
+        <div className="mt-5 rounded-xl border border-cizgi bg-zemin/40 p-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label htmlFor="sv-ad" className="text-xs font-semibold uppercase tracking-wider text-soluk">
+              Ad Soyad
+            </label>
+            <span className="rounded-md bg-mor/40 px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_ALAN_BIRIM}</span>
+          </div>
+          <input
+            id="sv-ad"
+            type="text"
+            autoFocus
+            autoComplete="name"
+            maxLength={80}
+            value={ad}
+            onChange={(e) => {
+              setAd(e.target.value);
+              setUyari(false);
+            }}
+            placeholder="ör. Ahmet Yılmaz"
+            className={`w-full rounded-xl border bg-zemin px-4 py-3 text-base text-metin outline-none focus:ring-2 ${
+              uyari ? "border-uyari focus:ring-uyari/40" : "border-cizgi focus:border-vurgu focus:ring-vurgu/40"
+            }`}
+          />
+          {uyari && <p className="mt-2 text-sm text-uyari">Devam etmek için adınızı yazın.</p>}
+        </div>
+        <button
+          type="submit"
+          className="mt-5 w-full rounded-xl bg-vurgu py-3 text-base font-bold text-white shadow-lg shadow-vurgu/25 transition hover:bg-vurgu-acik"
+        >
+          {kapatilabilir ? "Kaydet" : "Devam"}
+        </button>
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={kapatilabilir ? onKapat : onPanelSecimi}
+            className="text-sm font-semibold text-soluk hover:text-white"
+          >
+            {kapatilabilir ? "Vazgeç" : "← Panel seçimine dön"}
+          </button>
+        </div>
+      </form>
+    </Kabuk>
+  );
+}
+
+/** "Okudum, onaylıyorum" teslim şartları */
+export function SozlesmeModal({ ad, onOnayla, onKapat }: { ad: string; onOnayla: () => void; onKapat: () => void }) {
+  const maddeler = SOZLESME_MADDELERI[SOZLESME_SURUMU];
+  return (
+    <Kabuk baslikId="sv-sozlesme" onArkaPlan={onKapat}>
+      <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Teslim şartları ({SOZLESME_SURUMU})</p>
+      <h2 id="sv-sozlesme" className="mt-0.5 text-xl font-extrabold text-white">
+        Ödünç Malzeme Teslim Beyanı
+      </h2>
+      <p className="mt-3 text-sm text-metin">
+        Ben, <strong className="text-white">{ad}</strong>, {TESLIM_ALAN_BIRIM} birimi adına {TESLIM_EDEN_BIRIM}nden teslim
+        aldığım malzemeyle ilgili olarak;
+      </p>
+      <ol className="mt-3 space-y-2">
+        {maddeler.map((m, i) => (
+          <li key={i} className="flex gap-3 rounded-xl border border-cizgi bg-zemin/50 p-3 text-sm text-metin">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-lapis text-xs font-bold text-white">
+              {i + 1}
+            </span>
+            <span>{m}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm font-semibold text-krem">{SOZLESME_SONU.charAt(0).toLocaleUpperCase("tr-TR") + SOZLESME_SONU.slice(1)}</p>
+      <div className="mt-5 flex gap-2">
+        <button
+          type="button"
+          onClick={onKapat}
+          className="flex-1 rounded-xl border border-cizgi py-3 text-sm font-semibold text-soluk transition hover:text-white"
+        >
+          Vazgeç
+        </button>
+        <button
+          type="button"
+          onClick={onOnayla}
+          className="flex-[2] rounded-xl bg-basari py-3 text-sm font-bold text-gece transition hover:brightness-110"
+        >
+          ✓ Okudum, onaylıyorum
+        </button>
+      </div>
+    </Kabuk>
+  );
+}
+
+/** Prototip birimi onayı: onaylayan Prototip personeli seçilir */
+export function PrototipOnayModal({
+  sevkiyat,
+  baslangic,
+  onOnayla,
+  onKapat,
+}: {
+  sevkiyat: Sevkiyat;
+  baslangic: string;
+  onOnayla: (personel: string) => Promise<void>;
+  onKapat: () => void;
+}) {
+  const [personel, setPersonel] = useState(baslangic);
+  const [mesgul, setMesgul] = useState(false);
+  const [hata, setHata] = useState<string | null>(null);
+
+  async function gonder(e: FormEvent) {
+    e.preventDefault();
+    if (personel.trim().length < 2) return setHata("Onaylayan Prototip personelini seçin.");
+    setMesgul(true);
+    try {
+      await onOnayla(personel.trim());
+    } catch (err) {
+      setHata(err instanceof Error ? err.message : "Onay kaydedilemedi.");
+      setMesgul(false);
+    }
+  }
+
+  return (
+    <Kabuk baslikId="sv-onay" onArkaPlan={mesgul ? undefined : onKapat}>
+      <form onSubmit={gonder}>
+        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">{TESLIM_EDEN_BIRIM} onayı</p>
+        <h2 id="sv-onay" className="mt-0.5 text-xl font-extrabold text-white">
+          {belgeNo(sevkiyat.id, sevkiyat.created_at)}
+        </h2>
+        <div className="mt-3 rounded-xl border border-cizgi bg-zemin/50 p-3 text-sm text-metin">
+          <p className="font-semibold text-white">
+            {sevkiyat.adet} adet {sevkiyat.parca}
+            {sevkiyat.ring_capi ? ` (Ø${sevkiyat.ring_capi})` : ""}
+          </p>
+          <p className="text-soluk">
+            {sevkiyat.olcu_grubu} / {sevkiyat.kategori}
+          </p>
+          <p className="mt-1">
+            Teslim alan: <strong>{sevkiyat.teslim_alan}</strong> ({sevkiyat.teslim_alan_birim}) • {tarihYaz(sevkiyat.created_at)}
+          </p>
+        </div>
+        <div className="mt-4 rounded-xl border border-cizgi bg-zemin/40 p-3">
+          <PersonelSecici deger={personel} onDegis={(v) => { setPersonel(v); setHata(null); }} />
+        </div>
+        <p className="mt-3 text-xs text-soluk">
+          Onaylayarak bu malzemenin {TESLIM_EDEN_BIRIM}nden teslim edildiğini onaylarsınız. Onay geri alınamaz ve tutanağa
+          adınızla işlenir.
+        </p>
+        {hata && (
+          <p role="alert" className="mt-3 rounded-lg border border-hata/40 bg-hata/10 px-3 py-2 text-sm text-hata">
+            {hata}
+          </p>
+        )}
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={onKapat}
+            disabled={mesgul}
+            className="flex-1 rounded-xl border border-cizgi py-3 text-sm font-semibold text-soluk transition hover:text-white"
+          >
+            Vazgeç
+          </button>
+          <button
+            type="submit"
+            disabled={mesgul}
+            className="flex-[2] rounded-xl bg-basari py-3 text-sm font-bold text-gece transition hover:brightness-110 disabled:opacity-60"
+          >
+            {mesgul ? "Kaydediliyor…" : "✓ Prototip birimi olarak onayla"}
+          </button>
+        </div>
+      </form>
+    </Kabuk>
+  );
+}

@@ -58,4 +58,5 @@ export const DEPOLAMA = {
   vardiya: "kaliptakip.vardiya",
   depoGrup: "kaliptakip.depo.grup",
   depoKategori: "kaliptakip.depo.kategori",
+  sevkiyatAd: "kaliptakip.sevkiyat.ad",
 } as const;

@@ -1,0 +1,652 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { depoOku, depoYaz } from "@/lib/depolama";
+import { DEPO_KATEGORILERI, OLCU_GRUPLARI } from "@/lib/depo/sabitler";
+import type { DepoKalem } from "@/lib/depo/types";
+import { kalemleriGetir } from "@/lib/depo/veri";
+import { DURUM_ETIKET, kalemDurumu, kalemSirala } from "@/lib/depo/yardimci";
+import { tarihYaz } from "@/lib/format";
+import { DEPOLAMA } from "@/lib/sabitler";
+import { blobDataUrl, boyutYaz, fotoSikistir } from "@/lib/sevkiyat/foto";
+import { belgeNo, TESLIM_ALAN_BIRIM, TESLIM_EDEN_BIRIM } from "@/lib/sevkiyat/sabitler";
+import type { Sevkiyat, SikistirilmisFoto } from "@/lib/sevkiyat/types";
+import { fotoBaglantilari, fotoIndir, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSayfasiGetir } from "@/lib/sevkiyat/veri";
+import { getSupabase } from "@/lib/supabase";
+import Bildirimler, { useBildirimler } from "../Bildirim";
+import { SAYFA_BOYUTU, Sayfalama } from "../depo/DepoGecmis";
+import { SEVKIYAT_ALT_BASLIK } from "../Marka";
+import UstBilgi from "../UstBilgi";
+import { PrototipOnayModal, SevkiyatKimlikModal, SozlesmeModal } from "./SevkiyatModallari";
+
+const secimSinifi =
+  "w-full rounded-xl border border-cizgi bg-zemin px-3 py-3 text-base font-semibold text-metin outline-none transition focus:border-vurgu focus:ring-2 focus:ring-vurgu/40 disabled:opacity-50";
+
+export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: () => void }) {
+  const { liste: bildirimler, bildir, kapat } = useBildirimler();
+
+  // ---- Teslim alan (Sıcak Dövme çalışanı) ----
+  const [ad, setAd] = useState<string | null>(null);
+  const [adTaslak, setAdTaslak] = useState<string | null>(null);
+  const [kimlikAcik, setKimlikAcik] = useState(true);
+
+  // ---- Malzeme kataloğu (depo kalemleri) ----
+  const [kalemler, setKalemler] = useState<DepoKalem[]>([]);
+  const [katalogHata, setKatalogHata] = useState<string | null>(null);
+
+  // ---- Form ----
+  const [grup, setGrup] = useState("");
+  const [kategori, setKategori] = useState("");
+  const [kalemId, setKalemId] = useState("");
+  const [adet, setAdet] = useState("1");
+  const [aciklama, setAciklama] = useState("");
+  const [foto, setFoto] = useState<SikistirilmisFoto | null>(null);
+  const [fotoIsleniyor, setFotoIsleniyor] = useState(false);
+  const [sozlesmeOnay, setSozlesmeOnay] = useState(false);
+  const [sozlesmeAcik, setSozlesmeAcik] = useState(false);
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [denendi, setDenendi] = useState(false);
+  const kameraRef = useRef<HTMLInputElement>(null);
+  const dosyaRef = useRef<HTMLInputElement>(null);
+
+  // ---- Geçmiş ----
+  const [satirlar, setSatirlar] = useState<Sevkiyat[]>([]);
+  const [toplam, setToplam] = useState(0);
+  const [sayfa, setSayfa] = useState(1);
+  const [gecmisYukleniyor, setGecmisYukleniyor] = useState(true);
+  const [gecmisHata, setGecmisHata] = useState<string | null>(null);
+  const [fotoUrl, setFotoUrl] = useState<Record<string, string>>({});
+  const [surum, setSurum] = useState(0);
+  const [onaylanan, setOnaylanan] = useState<Sevkiyat | null>(null);
+  const [pdfMesgul, setPdfMesgul] = useState<number | null>(null);
+  const istekNo = useRef(0);
+  const gecmisRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    setAdTaslak(depoOku(DEPOLAMA.sevkiyatAd) ?? "");
+    kalemleriGetir()
+      .then((k) => setKalemler(k))
+      .catch((e) => setKatalogHata(e instanceof Error ? e.message : "Malzeme listesi alınamadı."));
+  }, []);
+
+  // Önizleme URL'sini temizle
+  useEffect(() => () => {
+    if (foto) URL.revokeObjectURL(foto.url);
+  }, [foto]);
+
+  // ---- Geçmiş yükleme + canlı güncelleme ----
+  const gecmisGetir = useCallback(async () => {
+    const no = ++istekNo.current;
+    setGecmisYukleniyor(true);
+    try {
+      const sonuc = await sevkiyatSayfasiGetir(sayfa, SAYFA_BOYUTU);
+      if (no !== istekNo.current) return;
+      setSatirlar(sonuc.satirlar);
+      setToplam(sonuc.toplam);
+      setGecmisHata(null);
+      const son = Math.max(1, Math.ceil(sonuc.toplam / SAYFA_BOYUTU));
+      if (sayfa > son) setSayfa(son);
+      fotoBaglantilari(sonuc.satirlar.map((s) => s.foto_yolu))
+        .then((m) => no === istekNo.current && setFotoUrl((o) => ({ ...o, ...m })))
+        .catch(() => undefined);
+    } catch (e) {
+      if (no === istekNo.current) setGecmisHata(e instanceof Error ? e.message : "Sevkiyat geçmişi alınamadı.");
+    } finally {
+      if (no === istekNo.current) setGecmisYukleniyor(false);
+    }
+  }, [sayfa]);
+
+  useEffect(() => {
+    void gecmisGetir();
+  }, [gecmisGetir, surum]);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const tazele = () => {
+      clearTimeout(t);
+      t = setTimeout(() => setSurum((n) => n + 1), 300);
+    };
+    const kanal = sb
+      ?.channel("sevkiyat-canli")
+      .on("postgres_changes", { event: "*", schema: "public", table: "sevkiyatlar" }, tazele)
+      .subscribe();
+    const gorunur = () => document.visibilityState === "visible" && tazele();
+    document.addEventListener("visibilitychange", gorunur);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", gorunur);
+      if (kanal) void sb?.removeChannel(kanal);
+    };
+  }, []);
+
+  // ---- Malzeme seçimi (Ölçü grubu → Kategori → Malzeme) ----
+  const kategoriler = useMemo(
+    () => DEPO_KATEGORILERI.filter((k) => kalemler.some((x) => x.olcu_grubu === grup && x.kategori === k)),
+    [kalemler, grup],
+  );
+  const malzemeler = useMemo(
+    () => kalemler.filter((k) => k.olcu_grubu === grup && k.kategori === kategori).sort(kalemSirala),
+    [kalemler, grup, kategori],
+  );
+  const secili = kalemler.find((k) => String(k.id) === kalemId) ?? null;
+  const adetSayi = /^\d{1,6}$/.test(adet.trim()) ? Number(adet.trim()) : 0;
+
+  const eksikler: string[] = [];
+  if (!secili) eksikler.push("malzeme seçin");
+  if (adetSayi <= 0) eksikler.push("adet girin");
+  if (!foto) eksikler.push("etiket fotoğrafını ekleyin");
+  if (!sozlesmeOnay) eksikler.push("teslim şartlarını onaylayın");
+
+  async function fotoSec(e: ChangeEvent<HTMLInputElement>) {
+    const dosya = e.target.files?.[0];
+    e.target.value = "";
+    if (!dosya) return;
+    setFotoIsleniyor(true);
+    try {
+      const yeni = await fotoSikistir(dosya);
+      setFoto(yeni);
+    } catch (err) {
+      bildir("hata", err instanceof Error ? err.message : "Fotoğraf işlenemedi.");
+    } finally {
+      setFotoIsleniyor(false);
+    }
+  }
+
+  function formuSifirla() {
+    setKalemId("");
+    setAdet("1");
+    setAciklama("");
+    setFoto(null);
+    setSozlesmeOnay(false);
+    setDenendi(false);
+  }
+
+  async function kaydet() {
+    setDenendi(true);
+    if (!ad) return setKimlikAcik(true);
+    if (eksikler.length > 0 || !secili || !foto) {
+      bildir("hata", `Eksik: ${eksikler.join(", ")}.`);
+      return;
+    }
+    setKaydediliyor(true);
+    let kayit: Sevkiyat;
+    try {
+      kayit = await sevkiyatOlustur({ kalemId: secili.id, adet: adetSayi, teslimAlan: ad, aciklama, foto });
+    } catch (e) {
+      bildir("hata", e instanceof Error ? e.message : "Sevkiyat kaydedilemedi.");
+      setKaydediliyor(false);
+      return;
+    }
+    try {
+      const { tutanakPdfIndir } = await import("@/lib/sevkiyat/pdf");
+      await tutanakPdfIndir(kayit, await blobDataUrl(foto.blob), foto.genislik, foto.yukseklik);
+      bildir("basari", `${belgeNo(kayit.id, kayit.created_at)} kaydedildi, tutanak PDF'i indirildi.`);
+    } catch {
+      bildir("hata", "Sevkiyat kaydedildi ancak PDF oluşturulamadı. Geçmişten tekrar indirebilirsiniz.");
+    }
+    formuSifirla();
+    setSayfa(1);
+    setSurum((n) => n + 1);
+    setKaydediliyor(false);
+    setTimeout(() => gecmisRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+  }
+
+  async function pdfIndir(s: Sevkiyat) {
+    setPdfMesgul(s.id);
+    try {
+      const [{ tutanakPdfIndir }, blob] = await Promise.all([import("@/lib/sevkiyat/pdf"), fotoIndir(s.foto_yolu)]);
+      const url = await blobDataUrl(blob);
+      let g = s.foto_genislik ?? 0;
+      let h = s.foto_yukseklik ?? 0;
+      if (!g || !h) {
+        const bmp = await createImageBitmap(blob);
+        g = bmp.width;
+        h = bmp.height;
+        bmp.close();
+      }
+      await tutanakPdfIndir(s, url, g, h);
+    } catch (e) {
+      bildir("hata", e instanceof Error ? e.message : "PDF oluşturulamadı.");
+    } finally {
+      setPdfMesgul(null);
+    }
+  }
+
+  async function onayla(personel: string) {
+    if (!onaylanan) return;
+    const yeni = await sevkiyatOnayla(onaylanan.id, personel);
+    setSatirlar((l) => l.map((x) => (x.id === yeni.id ? yeni : x)));
+    depoYaz(DEPOLAMA.personel, personel);
+    bildir("basari", `${belgeNo(yeni.id, yeni.created_at)} Prototip birimi tarafından onaylandı.`);
+    setOnaylanan(null);
+  }
+
+  function sayfayaGit(s: number) {
+    const hedef = Math.min(Math.max(1, s), Math.max(1, Math.ceil(toplam / SAYFA_BOYUTU)));
+    setSayfa(hedef);
+    const el = gecmisRef.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  const toplamSayfa = Math.max(1, Math.ceil(toplam / SAYFA_BOYUTU));
+  const durum = secili ? kalemDurumu(secili) : null;
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[1500px] flex-col px-3 pb-24 sm:px-5 lg:px-8">
+      <UstBilgi altBaslik={SEVKIYAT_ALT_BASLIK} onPanelDegistir={onPanelDegistir} />
+
+      {/* Teslim alan */}
+      <section className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cizgi bg-kart p-3 sm:p-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-mor to-magenta text-lg font-black text-white">
+            {(ad ?? "?").charAt(0).toLocaleUpperCase("tr-TR")}
+          </span>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-soluk">Teslim alan • {TESLIM_ALAN_BIRIM}</p>
+            <p className="text-base font-bold text-white">{ad ?? "—"}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-soluk">
+          <span className="rounded-lg border border-cizgi bg-zemin/60 px-2.5 py-1.5">
+            Teslim eden: <strong className="text-metin">{TESLIM_EDEN_BIRIM}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setKimlikAcik(true)}
+            className="rounded-lg border border-cizgi px-3 py-1.5 font-semibold text-metin transition hover:border-vurgu hover:text-white"
+          >
+            Değiştir
+          </button>
+        </div>
+      </section>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+        {/* ---- Yeni sevkiyat ---- */}
+        <section className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
+          <h2 className="text-xl font-extrabold text-white">Yeni Sevkiyat Talebi</h2>
+          <p className="mt-1 text-sm text-soluk">
+            Malzemeyi seçin, adedi yazın, Prototip biriminin yapıştırdığı etiketin fotoğrafını ekleyin ve teslim
+            şartlarını onaylayın.
+          </p>
+          {katalogHata && (
+            <p className="mt-3 rounded-lg border border-hata/60 bg-hata/10 px-3 py-2 text-sm text-hata">{katalogHata}</p>
+          )}
+
+          <Adim no={1} baslik="Malzeme" tamam={!!secili} hata={denendi && !secili}>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Secim etiket="Ölçü grubu">
+                <select
+                  aria-label="Ölçü grubu"
+                  value={grup}
+                  onChange={(e) => {
+                    setGrup(e.target.value);
+                    setKategori("");
+                    setKalemId("");
+                  }}
+                  className={secimSinifi}
+                >
+                  <option value="">Seçin…</option>
+                  {OLCU_GRUPLARI.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </select>
+              </Secim>
+              <Secim etiket="Kategori">
+                <select
+                  aria-label="Kategori"
+                  value={kategori}
+                  disabled={!grup}
+                  onChange={(e) => {
+                    setKategori(e.target.value);
+                    setKalemId("");
+                  }}
+                  className={secimSinifi}
+                >
+                  <option value="">{grup ? "Seçin…" : "Önce ölçü grubu"}</option>
+                  {kategoriler.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </Secim>
+              <Secim etiket="Malzeme">
+                <select
+                  aria-label="Malzeme"
+                  value={kalemId}
+                  disabled={!kategori}
+                  onChange={(e) => setKalemId(e.target.value)}
+                  className={secimSinifi}
+                >
+                  <option value="">{kategori ? "Seçin…" : "Önce kategori"}</option>
+                  {malzemeler.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.parca}
+                      {k.ring_mi && k.ring_capi ? ` (Ø${k.ring_capi})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Secim>
+            </div>
+            {secili && (
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-lapis bg-lapis/30 px-3 py-2.5 text-sm">
+                <span className="font-bold text-white">
+                  {secili.parca}
+                  {secili.ring_mi && secili.ring_capi ? ` • Ø${secili.ring_capi} mm` : ""}
+                </span>
+                <span className="text-soluk">
+                  {secili.olcu_grubu} / {secili.kategori}
+                </span>
+                <span className="text-soluk">
+                  Depoda kayıtlı stok:{" "}
+                  <strong className={durum === "kritik" ? "text-red-300" : "text-metin"}>
+                    {secili.stok ?? "—"}
+                  </strong>{" "}
+                  ({DURUM_ETIKET[durum!]})
+                </span>
+              </div>
+            )}
+          </Adim>
+
+          <Adim no={2} baslik="Adet ve not" tamam={adetSayi > 0} hata={denendi && adetSayi <= 0}>
+            <div className="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <Secim etiket="Adet">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Adet"
+                  value={adet}
+                  onChange={(e) => setAdet(e.target.value)}
+                  className={`${secimSinifi} text-center font-mono text-xl`}
+                />
+              </Secim>
+              <Secim etiket="Açıklama (isteğe bağlı)">
+                <input
+                  type="text"
+                  maxLength={500}
+                  value={aciklama}
+                  onChange={(e) => setAciklama(e.target.value)}
+                  placeholder="ör. 3. hat dövme presi için"
+                  className={`${secimSinifi} font-normal`}
+                />
+              </Secim>
+            </div>
+            {secili && secili.stok !== null && adetSayi > secili.stok && (
+              <p className="mt-2 text-sm text-uyari">
+                Depoda kayıtlı stok ({secili.stok}) istenen adetten az. Yine de kaydedilebilir.
+              </p>
+            )}
+          </Adim>
+
+          <Adim no={3} baslik="Etiket fotoğrafı" tamam={!!foto} hata={denendi && !foto}>
+            <p className="mb-3 text-sm text-soluk">
+              Prototip birimi malzemeye etiketi yapıştırdıktan sonra etiketin net göründüğü bir fotoğraf çekin. Fotoğraf
+              yüklenmeden önce otomatik olarak küçültülür.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => kameraRef.current?.click()}
+                disabled={fotoIsleniyor}
+                className="rounded-xl bg-vurgu px-3 py-3 text-sm font-bold text-white transition hover:bg-vurgu-acik disabled:opacity-60"
+              >
+                📷 Fotoğraf çek
+              </button>
+              <button
+                type="button"
+                onClick={() => dosyaRef.current?.click()}
+                disabled={fotoIsleniyor}
+                className="rounded-xl border border-cizgi bg-zemin px-3 py-3 text-sm font-bold text-metin transition hover:border-vurgu hover:text-white disabled:opacity-60"
+              >
+                🖼 Fotoğraf yükle
+              </button>
+              <input ref={kameraRef} type="file" accept="image/*" capture="environment" hidden onChange={fotoSec} />
+              <input ref={dosyaRef} type="file" accept="image/*" hidden onChange={fotoSec} aria-label="Fotoğraf dosyası" />
+            </div>
+            {fotoIsleniyor && <p className="mt-3 text-sm text-soluk">Fotoğraf küçültülüyor…</p>}
+            {foto && !fotoIsleniyor && (
+              <div className="mt-3 flex items-start gap-3 rounded-xl border border-cizgi bg-zemin/50 p-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={foto.url}
+                  alt="Etiket fotoğrafı önizleme"
+                  className="max-h-48 max-w-[55%] rounded-lg border border-cizgi object-contain"
+                />
+                <div className="min-w-0 text-xs text-soluk">
+                  <p className="font-semibold text-basari">✓ Fotoğraf hazır</p>
+                  <p className="mt-1">
+                    {foto.genislik}×{foto.yukseklik} px • {foto.genislik >= foto.yukseklik ? "yatay" : "dikey"}
+                  </p>
+                  <p>
+                    {boyutYaz(foto.blob.size)}{" "}
+                    <span className="text-soluk/70">(orijinal {boyutYaz(foto.orijinalBoyut)})</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFoto(null)}
+                    className="mt-2 rounded-lg border border-cizgi px-2.5 py-1 font-semibold text-metin hover:border-hata hover:text-hata"
+                  >
+                    Kaldır
+                  </button>
+                </div>
+              </div>
+            )}
+          </Adim>
+
+          <Adim no={4} baslik="Teslim şartları" tamam={sozlesmeOnay} hata={denendi && !sozlesmeOnay} son>
+            {sozlesmeOnay ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-basari/50 bg-basari/10 px-3 py-2.5 text-sm">
+                <span className="font-semibold text-basari">✓ Okudum, onaylıyorum — {ad}</span>
+                <button type="button" onClick={() => setSozlesmeAcik(true)} className="text-xs font-semibold text-soluk underline">
+                  Şartları göster
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => (ad ? setSozlesmeAcik(true) : setKimlikAcik(true))}
+                className="w-full rounded-xl border border-dashed border-vurgu/70 bg-vurgu/10 px-3 py-3 text-sm font-bold text-vurgu-acik transition hover:bg-vurgu/20"
+              >
+                Teslim şartlarını oku ve onayla
+              </button>
+            )}
+          </Adim>
+
+          <button
+            type="button"
+            onClick={kaydet}
+            disabled={kaydediliyor || fotoIsleniyor}
+            className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-base font-extrabold transition disabled:opacity-60 ${
+              eksikler.length === 0
+                ? "bg-gradient-to-r from-vurgu via-mor to-magenta text-white shadow-lg shadow-mor/30 hover:brightness-110"
+                : "border border-cizgi bg-zemin text-soluk"
+            }`}
+          >
+            {kaydediliyor ? "Kaydediliyor, PDF hazırlanıyor…" : "📄 PDF'e dönüştür ve kaydet"}
+          </button>
+          {eksikler.length > 0 && (
+            <p className="mt-2 text-center text-xs text-soluk">Kalan adımlar: {eksikler.join(" • ")}</p>
+          )}
+        </section>
+
+        {/* ---- Geçmiş ---- */}
+        <section ref={gecmisRef} className="scroll-mt-4 rounded-2xl border border-cizgi bg-kart">
+          <div className="flex items-center justify-between gap-2 border-b border-cizgi px-4 py-3 sm:px-5">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">Geçmiş Sevkiyatlar</h3>
+            <span className="text-xs text-soluk">{toplam} kayıt</span>
+          </div>
+          {gecmisHata && (
+            <p className="mx-4 mt-3 rounded-lg border border-uyari/60 bg-uyari/10 px-3 py-2 text-sm text-uyari sm:mx-5">
+              {gecmisHata}
+            </p>
+          )}
+          {satirlar.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-soluk">
+              {gecmisYukleniyor ? "Yükleniyor…" : "Henüz sevkiyat kaydı yok."}
+            </p>
+          ) : (
+            <ul className={`divide-y divide-cizgi/60 ${gecmisYukleniyor ? "opacity-60" : ""}`}>
+              {satirlar.map((s) => (
+                <li key={s.id} className="flex gap-3 px-4 py-3.5 sm:px-5">
+                  <a
+                    href={fotoUrl[s.foto_yolu] ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-cizgi bg-zemin"
+                    title="Etiket fotoğrafını aç"
+                  >
+                    {fotoUrl[s.foto_yolu] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={fotoUrl[s.foto_yolu]} alt={`${s.parca} etiket fotoğrafı`} className="h-full w-full object-cover" loading="lazy" />
+                    ) : (
+                      <span className="text-xs text-soluk">foto</span>
+                    )}
+                  </a>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <p className="font-mono text-xs font-bold text-vurgu-acik">{belgeNo(s.id, s.created_at)}</p>
+                      <p className="font-mono text-xs text-soluk">{tarihYaz(s.created_at)}</p>
+                    </div>
+                    <p className="mt-0.5 font-bold text-white">
+                      {s.adet} adet {s.parca}
+                      {s.ring_capi ? ` • Ø${s.ring_capi}` : ""}
+                    </p>
+                    <p className="text-xs text-soluk">
+                      {s.olcu_grubu} / {s.kategori}
+                    </p>
+                    <p className="mt-1 text-sm text-metin">
+                      <span className="text-soluk">Teslim alan:</span> {s.teslim_alan}{" "}
+                      <span className="text-soluk">({s.teslim_alan_birim})</span>
+                    </p>
+                    {s.aciklama && <p className="mt-0.5 break-words text-sm text-soluk">{s.aciklama}</p>}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => pdfIndir(s)}
+                        disabled={pdfMesgul === s.id}
+                        className="rounded-lg border border-cizgi bg-zemin px-3 py-1.5 text-xs font-bold text-metin transition hover:border-vurgu hover:text-white disabled:opacity-60"
+                      >
+                        {pdfMesgul === s.id ? "Hazırlanıyor…" : "📄 Tutanak PDF"}
+                      </button>
+                      {s.prototip_onay ? (
+                        <span className="rounded-lg border border-basari/60 bg-basari/15 px-3 py-1.5 text-xs font-bold text-basari">
+                          ✓ Prototip birimi tarafından onaylandı
+                          <span className="ml-1 font-medium text-soluk">
+                            · {s.prototip_onaylayan}, {tarihYaz(s.prototip_onay_tarihi)}
+                          </span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setOnaylanan(s)}
+                          className="rounded-lg border border-uyari/70 bg-uyari/10 px-3 py-1.5 text-xs font-bold text-uyari transition hover:bg-uyari/20"
+                        >
+                          Prototip birimi tarafından onayla
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {toplam > 0 && (
+            <div className="flex flex-col items-center gap-3 border-t border-cizgi px-4 py-3 sm:flex-row sm:justify-between sm:px-5">
+              <p className="text-xs text-soluk">
+                {toplam} sevkiyat • Sayfa {sayfa} / {toplamSayfa}
+              </p>
+              <Sayfalama sayfa={sayfa} toplamSayfa={toplamSayfa} onGit={sayfayaGit} />
+            </div>
+          )}
+        </section>
+      </div>
+
+      <footer className="zemin-yazi mt-10 text-center text-xs text-sayfa-soluk">
+        Kalıp Dış Sevkiyat • {TESLIM_EDEN_BIRIM} → {TESLIM_ALAN_BIRIM} • © {new Date().getFullYear()} Sinerji Yüksek
+        Teknoloji
+      </footer>
+
+      {kimlikAcik && (ad !== null || adTaslak !== null) && (
+        <SevkiyatKimlikModal
+          baslangic={ad ?? adTaslak ?? ""}
+          kapatilabilir={ad !== null}
+          onOnayla={(yeni) => {
+            if (yeni !== ad) setSozlesmeOnay(false); // şartları onaylayan kişi değişti
+            setAd(yeni);
+            depoYaz(DEPOLAMA.sevkiyatAd, yeni);
+            setKimlikAcik(false);
+          }}
+          onKapat={() => setKimlikAcik(false)}
+          onPanelSecimi={onPanelDegistir}
+        />
+      )}
+      {sozlesmeAcik && ad && (
+        <SozlesmeModal
+          ad={ad}
+          onOnayla={() => {
+            setSozlesmeOnay(true);
+            setSozlesmeAcik(false);
+          }}
+          onKapat={() => setSozlesmeAcik(false)}
+        />
+      )}
+      {onaylanan && (
+        <PrototipOnayModal
+          sevkiyat={onaylanan}
+          baslangic={depoOku(DEPOLAMA.personel) ?? ""}
+          onOnayla={onayla}
+          onKapat={() => setOnaylanan(null)}
+        />
+      )}
+
+      <Bildirimler liste={bildirimler} onKapat={kapat} />
+    </div>
+  );
+}
+
+function Adim({
+  no,
+  baslik,
+  tamam,
+  hata,
+  son,
+  children,
+}: {
+  no: number;
+  baslik: string;
+  tamam: boolean;
+  hata: boolean;
+  son?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`relative mt-5 pl-11 ${son ? "" : "pb-1"}`}>
+      {!son && <span aria-hidden className="absolute left-[15px] top-9 bottom-[-14px] w-px bg-cizgi" />}
+      <span
+        className={`absolute left-0 top-0 grid h-8 w-8 place-items-center rounded-full border-2 text-sm font-black ${
+          tamam
+            ? "border-basari bg-basari text-gece"
+            : hata
+              ? "border-uyari bg-uyari/15 text-uyari"
+              : "border-cizgi bg-zemin text-soluk"
+        }`}
+      >
+        {tamam ? "✓" : no}
+      </span>
+      <p className={`mb-2 pt-1 text-sm font-bold uppercase tracking-wider ${hata ? "text-uyari" : "text-metin"}`}>{baslik}</p>
+      {children}
+    </div>
+  );
+}
+
+function Secim({ etiket, children }: { etiket: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold text-soluk">{etiket}</span>
+      {children}
+    </label>
+  );
+}

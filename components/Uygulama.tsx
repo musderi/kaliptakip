@@ -5,6 +5,7 @@ import { supabaseHazir } from "@/lib/supabase";
 import DepoPanel from "./depo/DepoPanel";
 import Marka from "./Marka";
 import Panel from "./Panel";
+import SevkiyatPanel from "./sevkiyat/SevkiyatPanel";
 import PanelSecici, { type PanelTuru } from "./PanelSecici";
 
 /**
@@ -23,6 +24,7 @@ export default function Uygulama() {
 
   if (panel === null) return <PanelSecici onSec={sec} />;
   if (panel === "depo") return <DepoPanel onPanelDegistir={() => sec(null)} />;
+  if (panel === "sevkiyat") return <SevkiyatPanel onPanelDegistir={() => sec(null)} />;
   return <Panel onPanelDegistir={() => sec(null)} />;
 }
 

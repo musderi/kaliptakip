@@ -2,6 +2,7 @@ import SinerjiLogo from "./SinerjiLogo";
 
 export const KALIP_ALT_BASLIK = "Üretim • Torna Hattı — Kalıp Yönetim Paneli";
 export const DEPO_ALT_BASLIK = "PROTOTİP BÖLÜMÜ | Depo ve Bitmiş İş Takip Paneli";
+export const SEVKIYAT_ALT_BASLIK = "KALIP DIŞ SEVKİYAT | Prototip Bölümü → Sıcak Dövme";
 
 export default function Marka({
   kucuk = false,

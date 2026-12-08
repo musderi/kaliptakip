@@ -13,7 +13,10 @@ Site açıldığında (ve her yenilemede) ekran çapraz ikiye bölünür ve iki 
    giriş/çıkış ve hareket geçmişi. Panele girerken işlemi yapan kişinin adı ve vardiyası sorulur;
    her işlem geçmişe bu adla kaydedilir.
 
-Her iki panelde de üst bilgideki **Panel Değiştir** düğmesi seçim ekranına döner.
+3. **Kalıp Dış Sevkiyat** (Depo yarısındaki ikinci düğme) – Prototip bölümünden Sıcak Dövme birimine
+   ödünç verilen malzemelerin teslim tutanağı.
+
+Tüm panellerde üst bilgideki **Panel Değiştir** düğmesi seçim ekranına döner.
 
 Teknoloji: **Next.js 16 (App Router) + React 19 + Tailwind CSS 4 + Supabase (PostgreSQL)**, Vercel'de yayın.
 
@@ -57,6 +60,26 @@ Depo verileri yalnızca veritabanı fonksiyonlarıyla (`depo_stok_hareketi`, `de
 geçmişe kaydedilmeden hiçbir stok değişmez. Excel yüklemesinde tek bir satır bile hatalıysa hiçbir
 değişiklik uygulanmaz.
 
+## Kalıp Dış Sevkiyat (Prototip → Sıcak Dövme)
+
+1. Sıcak Dövme çalışanı adını girer.
+2. Malzemeyi **Ölçü grubu → Kategori → Malzeme** sırasıyla depo listesinden seçer, adedi yazar (isteğe bağlı not).
+3. Prototip biriminin malzemeye yapıştırdığı etiketin fotoğrafını **Fotoğraf çek / Fotoğraf yükle** ile ekler.
+   Fotoğraf tarayıcıda küçültülür (en uzun kenar 1600 px, JPEG ≈ 150–350 KB; boyut sınırı yok) ve telefonun
+   yatay/dikey çekim yönü otomatik düzeltilir.
+4. 4 maddelik **teslim şartlarını** okuyup "Okudum, onaylıyorum" der.
+5. **PDF'e dönüştür ve kaydet**: kayıt oluşur ve resmi **Kalıp Dış Sevkiyat Teslim Tutanağı** (A4) indirilir —
+   beyan metni, bilgi tablosu, teslim şartları, imza alanları ve en altta etiket fotoğrafı (yatay fotoğraf 1.
+   sayfaya sığar, dikey fotoğraf 2. sayfada tam boy).
+
+**Geçmiş Sevkiyatlar** listesinde (15'li sayfalar) her kaydın fotoğrafı, **Tutanak PDF** düğmesi ve
+**Prototip birimi tarafından onayla** düğmesi bulunur. Onay, onaylayan Prototip personelinin adı ve tarihiyle
+kaydedilir ve sonradan indirilen PDF'e işlenir.
+
+Depolama: yalnızca sıkıştırılmış fotoğraf Supabase Storage'daki özel `sevkiyat-fotograflari` kovasında saklanır;
+PDF saklanmaz, her indirmede kayıttan yeniden üretilir. PDF yazı tipi `public/fonts` altında, Türkçe karakterli
+küçük bir alt kümedir (Liberation Sans, SIL OFL 1.1).
+
 ## 1) Supabase Kurulumu
 
 1. [supabase.com](https://supabase.com) üzerinde yeni proje oluşturun.
@@ -70,6 +93,10 @@ değişiklik uygulanmaz.
    - Realtime yayını (`supabase_realtime`) için `islemler` tablosu
    - **Depo**: `depo_kalemler` (8 ölçü grubu × 34 parça = 272 kalem; 155 MM stokları prototipteki değerlerle),
      `depo_hareketler` ve stok fonksiyonları. Bu tablolara istemciden doğrudan yazılamaz.
+
+   - **Sevkiyat**: `sevkiyatlar` tablosu, `sevkiyat_olustur` / `sevkiyat_onayla` fonksiyonları ve etiket
+     fotoğrafları için özel `sevkiyat-fotograflari` Storage kovası (yalnızca JPEG, yükleme + okuma politikası).
+     Kova SQL ile oluşturulamazsa Supabase → Storage → New bucket ile aynı adla **private** bir kova açın.
 
    > Daha önce şemayı çalıştırdıysanız dosyanın **tamamını tekrar çalıştırmanız yeterlidir**; mevcut kalıp
    > kayıtlarınıza dokunulmaz, yalnızca eksik depo tabloları eklenir.

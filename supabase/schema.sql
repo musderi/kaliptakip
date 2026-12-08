@@ -694,3 +694,161 @@ begin
   end if;
 end;
 $$;
+
+-- =====================================================================
+--  KALIP DIŞ SEVKİYAT (Prototip → Sıcak Dövme ödünç teslim)
+--  Sıcak Dövme çalışanı malzemeyi seçer, etiket fotoğrafını ekler,
+--  teslim şartlarını onaylar; kayıt + PDF tutanağı oluşur. Prototip
+--  birimi geçmişten "onaylandı" olarak işaretler.
+--  Yalnızca sıkıştırılmış fotoğraf saklanır; PDF her seferinde kayıttan
+--  yeniden üretilir (depolama şişmez).
+-- =====================================================================
+
+create table if not exists public.sevkiyatlar (
+  id                   bigint generated always as identity primary key,
+  created_at           timestamptz not null default now(),
+  kalem_id             bigint references public.depo_kalemler (id) on delete set null,
+  olcu_grubu           text not null,
+  kategori             text not null,
+  parca                text not null,
+  ring_capi            integer,
+  adet                 integer not null check (adet > 0 and adet <= 100000),
+  teslim_eden_birim    text not null default 'Prototip Bölümü',
+  teslim_alan_birim    text not null default 'Sıcak Dövme',
+  teslim_alan          text not null check (char_length(btrim(teslim_alan)) between 2 and 80),
+  aciklama             text check (aciklama is null or char_length(aciklama) <= 500),
+  foto_yolu            text not null check (foto_yolu ~ '^[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.jpg$'),
+  foto_genislik        integer check (foto_genislik is null or foto_genislik between 1 and 10000),
+  foto_yukseklik       integer check (foto_yukseklik is null or foto_yukseklik between 1 and 10000),
+  sozlesme_surumu      text not null,
+  prototip_onay        boolean not null default false,
+  prototip_onaylayan   text,
+  prototip_onay_tarihi timestamptz
+);
+
+comment on table public.sevkiyatlar is 'Prototip bölümünden Sıcak Dövme birimine ödünç kalıp teslimleri.';
+
+create index if not exists sevkiyatlar_tarih_idx on public.sevkiyatlar (created_at desc, id desc);
+
+-- Yeni sevkiyat kaydı (fotoğraf önce depolamaya yüklenir, yolu buraya verilir)
+create or replace function public.sevkiyat_olustur(
+  p_kalem_id        bigint,
+  p_adet            integer,
+  p_teslim_alan     text,
+  p_aciklama        text,
+  p_foto_yolu       text,
+  p_foto_genislik   integer,
+  p_foto_yukseklik  integer,
+  p_sozlesme_surumu text
+)
+returns public.sevkiyatlar
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  k public.depo_kalemler;
+  s public.sevkiyatlar;
+begin
+  if p_teslim_alan is null or char_length(btrim(p_teslim_alan)) not between 2 and 80 then
+    raise exception 'Teslim alan çalışanın adını girin.';
+  end if;
+  if p_adet is null or p_adet <= 0 or p_adet > 100000 then
+    raise exception 'Geçerli bir adet girin.';
+  end if;
+  if p_sozlesme_surumu is null or btrim(p_sozlesme_surumu) = '' then
+    raise exception 'Teslim şartları onaylanmadan kayıt oluşturulamaz.';
+  end if;
+  select * into k from public.depo_kalemler where id = p_kalem_id;
+  if not found then
+    raise exception 'Seçilen malzeme bulunamadı.';
+  end if;
+
+  insert into public.sevkiyatlar
+    (kalem_id, olcu_grubu, kategori, parca, ring_capi, adet, teslim_alan, aciklama,
+     foto_yolu, foto_genislik, foto_yukseklik, sozlesme_surumu)
+  values
+    (k.id, k.olcu_grubu, k.kategori, k.parca, case when k.ring_mi then k.ring_capi end, p_adet,
+     btrim(p_teslim_alan), nullif(btrim(coalesce(p_aciklama, '')), ''),
+     p_foto_yolu, p_foto_genislik, p_foto_yukseklik, btrim(p_sozlesme_surumu))
+  returning * into s;
+  return s;
+end;
+$$;
+
+-- Prototip birimi onayı
+create or replace function public.sevkiyat_onayla(p_id bigint, p_personel text)
+returns public.sevkiyatlar
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.sevkiyatlar;
+begin
+  if p_personel is null or char_length(btrim(p_personel)) not between 2 and 80 then
+    raise exception 'Onaylayan Prototip personelinin adını seçin.';
+  end if;
+  select * into s from public.sevkiyatlar where id = p_id for update;
+  if not found then
+    raise exception 'Sevkiyat kaydı bulunamadı.';
+  end if;
+  if s.prototip_onay then
+    raise exception 'Bu sevkiyat zaten % tarafından onaylanmış.', s.prototip_onaylayan;
+  end if;
+  update public.sevkiyatlar
+  set prototip_onay = true, prototip_onaylayan = btrim(p_personel), prototip_onay_tarihi = now()
+  where id = p_id
+  returning * into s;
+  return s;
+end;
+$$;
+
+alter table public.sevkiyatlar enable row level security;
+drop policy if exists "sevkiyatlar_okuma" on public.sevkiyatlar;
+create policy "sevkiyatlar_okuma" on public.sevkiyatlar for select to anon, authenticated using (true);
+
+revoke all on public.sevkiyatlar from anon, authenticated;
+grant select on public.sevkiyatlar to anon, authenticated;
+revoke all on function public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text) from public;
+revoke all on function public.sevkiyat_onayla(bigint, text) from public;
+grant execute on function public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text) to anon, authenticated;
+grant execute on function public.sevkiyat_onayla(bigint, text) to anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sevkiyatlar'
+     ) then
+    execute 'alter publication supabase_realtime add table public.sevkiyatlar';
+  end if;
+end;
+$$;
+
+-- Etiket fotoğrafları için özel (public olmayan) depolama kovası.
+-- Yalnızca Supabase'de (storage şeması varsa) çalışır. Fotoğraflar tarayıcıda
+-- sıkıştırılıp (en uzun kenar 1600 px, JPEG) yüklenir; 5 MB yalnızca güvenlik tavanıdır.
+do $$
+begin
+  if to_regclass('storage.buckets') is null then
+    raise notice 'storage şeması yok, fotoğraf kovası atlandı (yerel test)';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('sevkiyat-fotograflari', 'sevkiyat-fotograflari', false, 5242880, array['image/jpeg'])
+  on conflict (id) do nothing;
+
+  drop policy if exists "sevkiyat_foto_okuma" on storage.objects;
+  create policy "sevkiyat_foto_okuma" on storage.objects
+    for select to anon, authenticated
+    using (bucket_id = 'sevkiyat-fotograflari');
+
+  drop policy if exists "sevkiyat_foto_yukleme" on storage.objects;
+  create policy "sevkiyat_foto_yukleme" on storage.objects
+    for insert to anon, authenticated
+    with check (bucket_id = 'sevkiyat-fotograflari' and name ~ '^[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.jpg$');
+end;
+$$;

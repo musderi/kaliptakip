@@ -1,0 +1,3 @@
+public/fonts/sinerji-pdf-*.ttf: Liberation Sans fontlarının Latin/Türkçe karakterlerle sınırlandırılmış alt kümesidir.
+SIL Open Font License 1.1 gereği ayrılmış ad (Liberation) kullanılmamış, font "SinerjiPDF" olarak yeniden adlandırılmıştır.
+Telif ve lisans: OFL-Liberation-copyright.txt

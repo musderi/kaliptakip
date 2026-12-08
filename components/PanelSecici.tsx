@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import SinerjiLogo from "./SinerjiLogo";
 
-export type PanelTuru = "kalip" | "depo";
+export type PanelTuru = "kalip" | "depo" | "sevkiyat";
 
 /**
  * Açılışta ve her yenilemede gösterilen, ekranı çapraz ikiye bölen panel seçimi.
  * Masaüstünde dikey-eğik, telefonda yatay-eğik bölünür.
  */
 export default function PanelSecici({ onSec }: { onSec: (p: PanelTuru) => void }) {
-  const [aktif, setAktif] = useState<PanelTuru | null>(null);
+  const [aktif, setAktif] = useState<"kalip" | "depo" | null>(null);
   const [gecikme, setGecikme] = useState<number | null>(null);
 
   useEffect(() => {
@@ -25,15 +25,14 @@ export default function PanelSecici({ onSec }: { onSec: (p: PanelTuru) => void }
   return (
     <main className="secici fixed inset-0 overflow-hidden" data-aktif={aktif ?? undefined}>
       {/* Kalıp yarısı */}
-      <button
-        type="button"
+      <div
         onClick={() => onSec("kalip")}
         onMouseEnter={() => setAktif("kalip")}
         onMouseLeave={() => setAktif(null)}
         onFocus={() => setAktif("kalip")}
         onBlur={() => setAktif(null)}
         className="secici-kalip group absolute inset-0 cursor-pointer text-left outline-none"
-        aria-label="Kalıp Takip Paneli"
+        data-panel="kalip"
       >
         <span
           aria-hidden
@@ -50,21 +49,21 @@ export default function PanelSecici({ onSec }: { onSec: (p: PanelTuru) => void }
               aciklama="Dikey hamiller (A–Z) ve ağız büzme kalıpları: çekirdek, +0,1 mm ölçü takibi ve tarihli işlem geçmişi."
               ikon={<KalipIkonu />}
               aktif={aktif === "kalip"}
+              onGir={() => onSec("kalip")}
             />
           </span>
         </span>
-      </button>
+      </div>
 
       {/* Depo yarısı */}
-      <button
-        type="button"
+      <div
         onClick={() => onSec("depo")}
         onMouseEnter={() => setAktif("depo")}
         onMouseLeave={() => setAktif(null)}
         onFocus={() => setAktif("depo")}
         onBlur={() => setAktif(null)}
         className="secici-depo group absolute inset-0 cursor-pointer text-left outline-none"
-        aria-label="Depo ve Bitmiş İş Takip Paneli"
+        data-panel="depo"
       >
         <span
           aria-hidden
@@ -81,10 +80,26 @@ export default function PanelSecici({ onSec }: { onSec: (p: PanelTuru) => void }
               aciklama="Prototip bölümü: ölçü gruplarına göre stok, minimum stok, giriş/çıkış ve adınızla kaydedilen hareket geçmişi."
               ikon={<DepoIkonu />}
               aktif={aktif === "depo"}
+              onGir={() => onSec("depo")}
+              ek={
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSec("sevkiyat");
+                  }}
+                  className="secici-sevkiyat inline-flex items-center gap-2 rounded-full border border-krem/70 bg-gradient-to-r from-magenta/80 to-mor/80 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-magenta/30 transition duration-300 hover:border-white hover:brightness-125 focus-visible:outline-2 focus-visible:outline-white"
+                  aria-label="Kalıp Dış Sevkiyat"
+                >
+                  <SevkiyatIkonu />
+                  Kalıp Dış Sevkiyat
+                  <span aria-hidden>→</span>
+                </button>
+              }
             />
           </span>
         </span>
-      </button>
+      </div>
 
       {/* Çapraz ayırıcı çizgi */}
       <div aria-hidden className="secici-cizgi pointer-events-none absolute inset-0 bg-gradient-to-b from-white via-krem to-white/70" />
@@ -119,12 +134,17 @@ function SeciciIcerik({
   aciklama,
   ikon,
   aktif,
+  onGir,
+  ek,
 }: {
   no: string;
   baslik: string;
   aciklama: string;
   ikon: React.ReactNode;
   aktif: boolean;
+  onGir: () => void;
+  /** "Panele Gir" düğmesinin yanına eklenecek ek düğme */
+  ek?: React.ReactNode;
 }) {
   return (
     <span className="zemin-yazi block">
@@ -142,13 +162,22 @@ function SeciciIcerik({
         {baslik}
       </span>
       <span className="mt-2 hidden max-w-sm text-sm text-krem/85 sm:block">{aciklama}</span>
-      <span
-        className={`mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition duration-300 sm:mt-6 ${
-          aktif ? "border-white bg-white text-gece" : "border-white/50 bg-gece/30 text-white"
-        }`}
-      >
-        Panele Gir
-        <span className={`transition-transform duration-300 ${aktif ? "translate-x-1" : ""}`}>→</span>
+      <span className="mt-4 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-3">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onGir();
+          }}
+          aria-label={`${baslik} — Panele Gir`}
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold transition duration-300 focus-visible:outline-2 focus-visible:outline-white ${
+            aktif ? "border-white bg-white text-gece" : "border-white/50 bg-gece/30 text-white"
+          }`}
+        >
+          Panele Gir
+          <span className={`transition-transform duration-300 ${aktif ? "translate-x-1" : ""}`}>→</span>
+        </button>
+        {ek}
       </span>
     </span>
   );
@@ -172,6 +201,17 @@ function DepoIkonu() {
       <rect x="7" y="13" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.6" />
       <rect x="12.5" y="13" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.6" />
       <rect x="9.75" y="8.5" width="4.5" height="4.5" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  );
+}
+
+function SevkiyatIkonu() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M2 7h11v9H2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M13 10h4l3 3v3h-7z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="6" cy="17.5" r="1.8" fill="currentColor" />
+      <circle cx="16.5" cy="17.5" r="1.8" fill="currentColor" />
     </svg>
   );
 }
