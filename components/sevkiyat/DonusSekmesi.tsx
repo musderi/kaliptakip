@@ -50,11 +50,11 @@ interface Props {
 
 const FILTRELER: { deger: DonusFiltresi; etiket: string }[] = [
   { deger: "", etiket: "Tümü" },
-  { deger: "acik", etiket: "Tamir bekleyen" },
-  { deger: "bozuk", etiket: "Bozuk" },
+  { deger: "acik", etiket: "Onarım bekleyen" },
+  { deger: "bozuk", etiket: "Uygunsuz" },
   { deger: "hurda", etiket: "Hurda" },
-  { deger: "saglam", etiket: "Sağlam" },
-  { deger: "pres", etiket: "Presin parçaları" },
+  { deger: "saglam", etiket: "Uygun" },
+  { deger: "pres", etiket: "Ekipman parçaları" },
 ];
 
 export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum, onDegisti, onKimlikGerekli, bildir }: Props) {
@@ -155,13 +155,13 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
   );
 
   const eksik: string[] = [];
-  if (kaynak === "sevkiyat" && !secili) eksik.push("sevkiyat seçin");
-  if (kaynak === "pres" && parca.trim().length < 2) eksik.push("parça adını yazın");
+  if (kaynak === "sevkiyat" && !secili) eksik.push("sevk kaydı seçin");
+  if (kaynak === "pres" && parca.trim().length < 2) eksik.push("parça tanımını yazın");
   if (adetSayi <= 0 || adetSayi > maksAdet) eksik.push("geçerli adet girin");
-  if (!durum) eksik.push("durumu seçin");
-  if (hasarli && !ariza.trim()) eksik.push("arıza türünü yazın");
-  if (hasarli && hikaye.trim().length < 10) eksik.push("bozulma hikâyesini yazın");
-  if (hasarli && fotolar.length === 0) eksik.push("fotoğraf ekleyin");
+  if (!durum) eksik.push("uygunluk durumunu seçin");
+  if (hasarli && !ariza.trim()) eksik.push("hata türünü yazın");
+  if (hasarli && hikaye.trim().length < 10) eksik.push("uygunsuzluk tanımını yazın");
+  if (hasarli && fotolar.length === 0) eksik.push("kanıt fotoğrafı ekleyin");
 
   async function fotoSec(e: ChangeEvent<HTMLInputElement>) {
     const dosyalar = [...(e.target.files ?? [])];
@@ -244,34 +244,35 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
     <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
       {/* ---- Form ---- */}
       <section className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
-        <h2 className="text-xl font-extrabold text-white">Dönüş / Bozuk Parça Kaydı</h2>
+        <h2 className="text-xl font-extrabold text-white">İade ve Uygunsuzluk Kaydı</h2>
         <p className="mt-1 text-sm text-soluk">
-          Sıcak Dövme&apos;den gelen malzemeyi kaydedin. Bozuk veya hurda ise ne olduğunu, nerede ve nasıl bozulduğunu
-          getiren kişi anlatır.
+          Sıcak Dövme&apos;den iade edilen malzemenin uygunluk durumunu kaydedin. Uygunsuz veya hurda ise uygunsuzluk
+          bildirimi (hata türü, proses adımı, ekipman, olay tanımı ve kanıt fotoğrafları) bildiren kişi tarafından
+          doldurulur.
         </p>
 
-        <Blok baslik="1 · Ne geliyor?">
+        <Blok baslik="1 · İade türü">
           <div className="grid grid-cols-2 gap-2">
-            <Secenek aktif={kaynak === "sevkiyat"} onClick={() => setKaynak("sevkiyat")} baslik="Ödünç verdiğimiz malzeme" alt="Dış sevkiyatla gitmişti" />
+            <Secenek aktif={kaynak === "sevkiyat"} onClick={() => setKaynak("sevkiyat")} baslik="Geçici tahsis iadesi" alt="Zimmetli sevk edilen malzeme" />
             <Secenek
               aktif={kaynak === "pres"}
               onClick={() => {
                 setKaynak("pres");
                 if (durum === "saglam") setDurum("");
               }}
-              baslik="Presin kendi parçası"
-              alt="Tamir için getirildi"
+              baslik="Ekipman parçası"
+              alt="Sıcak Dövme onarım talebi"
             />
           </div>
           {kaynak === "sevkiyat" ? (
             <label className="mt-3 block">
-              <span className="mb-1 block text-xs font-semibold text-soluk">Sevkiyat (dışarıda olanlar)</span>
+              <span className="mb-1 block text-xs font-semibold text-soluk">Sevk kaydı (zimmette olanlar)</span>
               <select aria-label="Sevkiyat" value={sevkiyatId} onChange={(e) => setSevkiyatId(e.target.value)} className={alan}>
-                <option value="">{acikSevkiyatlar.length ? "Seçin…" : "Dışarıda malzeme yok"}</option>
+                <option value="">{acikSevkiyatlar.length ? "Seçin…" : "Zimmette malzeme yok"}</option>
                 {acikSevkiyatlar.map((s) => (
                   <option key={s.id} value={s.id}>
                     {belgeNo(s.id, s.created_at)} • {s.parca}
-                    {s.ring_capi ? ` Ø${s.ring_capi}` : ""} • {s.olcu_grubu} • dışarıda {s.disarida}/{s.adet} • {s.teslim_alan}
+                    {s.ring_capi ? ` Ø${s.ring_capi}` : ""} • {s.olcu_grubu} • zimmette {s.disarida}/{s.adet} • {s.teslim_alan}
                   </option>
                 ))}
               </select>
@@ -279,8 +280,8 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
           ) : (
             <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-soluk">Parça adı / kodu</span>
-                <input value={parca} onChange={(e) => setParca(e.target.value)} maxLength={120} placeholder="ör. 3. pres alt kalıp tutucu" className={alan} />
+                <span className="mb-1 block text-xs font-semibold text-soluk">Parça tanımı / kodu</span>
+                <input value={parca} onChange={(e) => setParca(e.target.value)} maxLength={120} placeholder="ör. 3 no'lu pres alt kalıp tutucu" className={alan} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-soluk">Ölçü grubu (varsa)</span>
@@ -301,7 +302,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
           </label>
         </Blok>
 
-        <Blok baslik="2 · Durumu">
+        <Blok baslik="2 · Uygunluk durumu">
           <div className="grid grid-cols-3 gap-2">
             {(["saglam", "bozuk", "hurda"] as const).map((d) => (
               <button
@@ -322,49 +323,49 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
                       : "border-cizgi bg-zemin text-soluk hover:text-white"
                 }`}
               >
-                {d === "saglam" ? "✓ Sağlam" : d === "bozuk" ? "⚠ Bozuk (tamir)" : "✕ Hurda"}
+                {d === "saglam" ? "✓ Uygun" : d === "bozuk" ? "⚠ Uygunsuz (onarılabilir)" : "✕ Hurda (ıskarta)"}
               </button>
             ))}
           </div>
           <p className="mt-2 text-xs text-soluk">
-            {durum === "saglam" && "Sağlam dönen malzeme depo stoğuna geri eklenir."}
-            {durum === "bozuk" && "Bozuk parça depoda “bozuk / tamirde” olarak tutulur; tamir edilince stoğa geçer."}
-            {durum === "hurda" && "Hurda parça depodan kalıcı olarak düşer."}
+            {durum === "saglam" && "Uygun iade edilen malzeme kullanılabilir stoğa geri alınır."}
+            {durum === "bozuk" && "Uygunsuz ürün depoda “uygunsuz / onarımda” olarak ayrı tutulur (karantina); onarım sonrası kullanılabilir stoğa geçer."}
+            {durum === "hurda" && "Hurda (ıskarta) ürün envanterden kalıcı olarak düşülür."}
           </p>
         </Blok>
 
         {hasarli && (
-          <Blok baslik="3 · Bozulma hikâyesi (getiren anlatır)">
+          <Blok baslik="3 · Uygunsuzluk bildirimi (bildiren doldurur)">
             <div className="grid gap-2 sm:grid-cols-2">
-              <Oneri etiket="Ne oldu? (arıza türü) *" deger={ariza} onDegis={setAriza} oneriler={secenekler.ariza} liste="dn-ariza" yer="ör. Çatlak, kırık, aşınma…" hata={denendi && !ariza.trim()} />
-              <Oneri etiket="Nerede oldu? (süreç)" deger={surec} onDegis={setSurec} oneriler={surecOnerileri} liste="dn-surec" yer="ör. Pres sırasında" />
-              <Oneri etiket="Hangi makine / pres?" deger={makine} onDegis={setMakine} oneriler={secenekler.makine} liste="dn-makine" yer="ör. 3. pres" />
+              <Oneri etiket="Hata türü (hata modu) *" deger={ariza} onDegis={setAriza} oneriler={secenekler.ariza} liste="dn-ariza" yer="ör. Çatlak, kırılma, aşınma…" hata={denendi && !ariza.trim()} />
+              <Oneri etiket="Proses adımı" deger={surec} onDegis={setSurec} oneriler={surecOnerileri} liste="dn-surec" yer="ör. Presleme (dövme)" />
+              <Oneri etiket="Ekipman / pres no" deger={makine} onDegis={setMakine} oneriler={secenekler.makine} liste="dn-makine" yer="ör. Pres-3" />
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-soluk">Ne zaman oldu?</span>
+                <span className="mb-1 block text-xs font-semibold text-soluk">Tespit tarihi</span>
                 <input type="date" value={olayTarihi} onChange={(e) => setOlayTarihi(e.target.value)} className={alan} />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-soluk">Kaç vuruş / parça çalıştı? (biliniyorsa)</span>
+                <span className="mb-1 block text-xs font-semibold text-soluk">Çevrim (vuruş) sayısı — biliniyorsa</span>
                 <input inputMode="numeric" value={vurus} onChange={(e) => setVurus(e.target.value.replace(/\D/g, ""))} placeholder="ör. 4500" className={alan} />
               </label>
-              <Oneri etiket="Neden olabilir? (tahmin)" deger={neden} onDegis={setNeden} oneriler={secenekler.neden} liste="dn-neden" yer="ör. Malzeme yorgunluğu" />
+              <Oneri etiket="Olası kök neden (ön değerlendirme)" deger={neden} onDegis={setNeden} oneriler={secenekler.neden} liste="dn-neden" yer="ör. Malzeme yorgunluğu" />
             </div>
             <label className="mt-2 block">
               <span className={`mb-1 block text-xs font-semibold ${denendi && hikaye.trim().length < 10 ? "text-uyari" : "text-soluk"}`}>
-                Nasıl oldu? Hikâyesini anlatın *
+                Uygunsuzluk tanımı (olayın açıklaması) *
               </span>
               <textarea
                 rows={4}
                 value={hikaye}
                 onChange={(e) => setHikaye(e.target.value)}
                 maxLength={3000}
-                placeholder="ör. Sabah vardiyasında 3. preste çalışırken ses geldi, kontrol edince kalıbın kenarında çatlak gördük…"
+                placeholder="ör. Gündüz vardiyasında Pres-3'te üretim sırasında anormal ses tespit edildi; gözle kontrolde kalıp kenarında çatlak görüldü…"
                 className={`${alan} text-sm`}
               />
             </label>
             <div className="mt-3">
               <span className={`mb-1 block text-xs font-semibold ${denendi && fotolar.length === 0 ? "text-uyari" : "text-soluk"}`}>
-                Hasarlı bölgenin fotoğrafları * (en fazla {DONUS_MAKS_FOTO})
+                Kanıt fotoğrafları — uygunsuz bölge * (en fazla {DONUS_MAKS_FOTO})
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => kameraRef.current?.click()} disabled={fotoIsleniyor || fotolar.length >= DONUS_MAKS_FOTO} className="rounded-xl bg-vurgu px-3 py-2.5 text-sm font-bold text-white hover:bg-vurgu-acik disabled:opacity-50">
@@ -374,7 +375,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
                   🖼 Fotoğraf yükle
                 </button>
                 <input ref={kameraRef} type="file" accept="image/*" capture="environment" hidden onChange={fotoSec} />
-                <input ref={dosyaRef} type="file" accept="image/*" multiple hidden onChange={fotoSec} aria-label="Hasar fotoğrafları" />
+                <input ref={dosyaRef} type="file" accept="image/*" multiple hidden onChange={fotoSec} aria-label="Kanıt fotoğrafları" />
               </div>
               {fotoIsleniyor && <p className="mt-2 text-xs text-soluk">Fotoğraf küçültülüyor…</p>}
               {fotolar.length > 0 && (
@@ -382,7 +383,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
                   {fotolar.map((f, i) => (
                     <div key={f.url} className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={f.url} alt={`Hasar fotoğrafı ${i + 1}`} className="h-20 w-20 rounded-lg border border-cizgi object-cover" />
+                      <img src={f.url} alt={`Kanıt fotoğrafı ${i + 1}`} className="h-20 w-20 rounded-lg border border-cizgi object-cover" />
                       <span className="absolute bottom-0.5 left-0.5 rounded bg-gece/80 px-1 text-[10px] text-krem">{boyutYaz(f.blob.size)}</span>
                       <button type="button" onClick={() => setFotolar((l) => l.filter((x) => x !== f))} className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-red-600 text-xs font-bold text-white" aria-label="Fotoğrafı kaldır">
                         ×
@@ -396,7 +397,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
         )}
 
         <div className="mt-4 rounded-xl border border-cizgi bg-zemin/40 px-3 py-2 text-xs text-soluk">
-          Getiren: <strong className="text-metin">{kimlik?.teslimAlan ?? "—"}</strong> (Sıcak Dövme) • Teslim alan:{" "}
+          Bildiren / iade eden: <strong className="text-metin">{kimlik?.teslimAlan ?? "—"}</strong> (Sıcak Dövme) • Teslim alan:{" "}
           <strong className="text-metin">{kimlik?.teslimEden ?? "—"}</strong> (Prototip)
         </div>
         <button
@@ -407,16 +408,16 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
             eksik.length === 0 ? "bg-gradient-to-r from-vurgu via-mor to-magenta text-white shadow-lg shadow-mor/30 hover:brightness-110" : "border border-cizgi bg-zemin text-soluk"
           }`}
         >
-          {kaydediliyor ? "Kaydediliyor…" : "📥 Dönüşü kaydet"}
+          {kaydediliyor ? "Kaydediliyor…" : "📥 İade kaydını oluştur"}
         </button>
-        {eksik.length > 0 && <p className="mt-2 text-center text-xs text-soluk">Kalan: {eksik.join(" • ")}</p>}
+        {eksik.length > 0 && <p className="mt-2 text-center text-xs text-soluk">Eksik adımlar: {eksik.join(" • ")}</p>}
       </section>
 
       {/* ---- Kayıtlar ---- */}
       <section className="rounded-2xl border border-cizgi bg-kart">
         <div className="border-b border-cizgi px-4 py-3 sm:px-5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">Dönüş ve Bozuk Parça Kayıtları</h3>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">İade ve Uygunsuzluk Kayıtları</h3>
             <span className="text-xs text-soluk">{toplam} kayıt</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -440,7 +441,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
         </div>
         {hata && <p className="mx-4 mt-3 rounded-lg border border-uyari/60 bg-uyari/10 px-3 py-2 text-sm text-uyari sm:mx-5">{hata}</p>}
         {satirlar.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-soluk">{yukleniyor ? "Yükleniyor…" : "Kayıt yok."}</p>
+          <p className="px-5 py-10 text-center text-sm text-soluk">{yukleniyor ? "Yükleniyor…" : "Kayıt bulunmuyor."}</p>
         ) : (
           <ul className={`divide-y divide-cizgi/60 ${yukleniyor ? "opacity-60" : ""}`}>
             {satirlar.map((d) => (
@@ -482,7 +483,7 @@ export default function DonusSekmesi({ kimlik, onSecim, onSecimKullanildi, surum
           onKaydet={async (kok, karar, not, kisi) => {
             const y = await donusDegerlendir(degerlendirilen.id, kok, karar, not, kisi);
             guncelle(y);
-            bildir("basari", `${donusNo(y.id, y.created_at)} değerlendirildi: ${karar === "tamir" ? "tamir edilecek" : "hurda"}.`);
+            bildir("basari", `${donusNo(y.id, y.created_at)} kök neden analizi kaydedildi: ${karar === "tamir" ? "onarım" : "hurda"}.`);
             setDegerlendirilen(null);
           }}
         />
@@ -531,10 +532,10 @@ function DonusSatiri({
           ? ["teslim_edildi"]
           : [];
   const etiket: Record<string, string> = {
-    tamirde: "🔧 Tamire al",
-    tamir_edildi: "✓ Tamir edildi",
-    hurda: "✕ Hurda",
-    teslim_edildi: "↩ Prese teslim edildi",
+    tamirde: "🔧 Onarıma al",
+    tamir_edildi: "✓ Onarım tamamlandı",
+    hurda: "✕ Hurdaya ayır",
+    teslim_edildi: "↩ Sıcak Dövme'ye iade et",
   };
   return (
     <li className="px-4 py-3.5 sm:px-5">
@@ -555,19 +556,19 @@ function DonusSatiri({
         )}
       </div>
       <p className="text-xs text-soluk">
-        {d.kaynak === "pres" ? "Presin kendi parçası" : "Ödünç malzeme"}
+        {d.kaynak === "pres" ? "Ekipman parçası (onarım talebi)" : "Geçici tahsis iadesi"}
         {d.olcu_grubu ? ` • ${d.olcu_grubu}` : ""}
         {d.kategori ? ` / ${d.kategori}` : ""} • {d.getiren} → {d.teslim_alan}
       </p>
       {d.durum !== "saglam" && (
         <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
           {[
-            ["Ne", d.ariza_turu],
-            ["Nerede", d.surec_asamasi],
-            ["Makine", d.makine],
-            ["Ne zaman", d.olay_tarihi ? d.olay_tarihi.split("-").reverse().join(".") : null],
-            ["Vuruş", d.vurus_sayisi?.toLocaleString("tr-TR")],
-            ["Olası neden", d.olasi_neden],
+            ["Hata türü", d.ariza_turu],
+            ["Proses", d.surec_asamasi],
+            ["Ekipman", d.makine],
+            ["Tespit", d.olay_tarihi ? d.olay_tarihi.split("-").reverse().join(".") : null],
+            ["Çevrim", d.vurus_sayisi?.toLocaleString("tr-TR")],
+            ["Olası kök neden", d.olasi_neden],
           ]
             .filter(([, v]) => v)
             .map(([k, v]) => (
@@ -588,7 +589,7 @@ function DonusSatiri({
             <a key={y} href={fotoUrl[y]} target="_blank" rel="noreferrer" className="block h-14 w-14 overflow-hidden rounded-lg border border-cizgi bg-zemin">
               {fotoUrl[y] && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fotoUrl[y]} alt="Hasar fotoğrafı" className="h-full w-full object-cover" loading="lazy" />
+                <img src={fotoUrl[y]} alt="Kanıt fotoğrafı" className="h-full w-full object-cover" loading="lazy" />
               )}
             </a>
           ))}
@@ -596,14 +597,14 @@ function DonusSatiri({
       )}
       {d.degerlendiren && (
         <p className="mt-2 rounded-lg border border-vurgu/40 bg-vurgu/10 px-2.5 py-1.5 text-xs text-metin">
-          <strong className="text-vurgu-acik">Prototip değerlendirmesi:</strong> {d.kok_neden} → {d.karar === "tamir" ? "Tamir" : "Hurda"}
+          <strong className="text-vurgu-acik">Kök neden analizi:</strong> {d.kok_neden} → {d.karar === "tamir" ? "Onarım" : "Hurda"}
           {d.degerlendirme_notu ? ` • ${d.degerlendirme_notu}` : ""}
           <span className="text-soluk"> ({d.degerlendiren}, {tarihYaz(d.degerlendirme_tarihi)})</span>
         </p>
       )}
       {d.tamir_guncelleyen && d.tamir_tarihi && (
         <p className="mt-1 text-[11px] text-soluk">
-          Son tamir adımı: {d.tamir_durumu ? TAMIR_DURUM_ETIKET[d.tamir_durumu] : ""} — {d.tamir_guncelleyen}, {tarihYaz(d.tamir_tarihi)}
+          Son onarım adımı: {d.tamir_durumu ? TAMIR_DURUM_ETIKET[d.tamir_durumu] : ""} — {d.tamir_guncelleyen}, {tarihYaz(d.tamir_tarihi)}
           {d.tamir_notu ? ` • ${d.tamir_notu}` : ""}
         </p>
       )}
@@ -611,7 +612,7 @@ function DonusSatiri({
         <div className="mt-2 flex flex-wrap gap-1.5">
           {d.durum !== "saglam" && !d.degerlendiren && (
             <button type="button" onClick={onDegerlendir} className="rounded-lg border border-vurgu/60 bg-vurgu/10 px-2.5 py-1.5 text-xs font-bold text-vurgu-acik hover:bg-vurgu/20">
-              🔍 Değerlendir
+              🔍 Kök neden analizi
             </button>
           )}
           {adimlar.map((a) => (

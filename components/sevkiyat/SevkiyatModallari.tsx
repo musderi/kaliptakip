@@ -67,8 +67,8 @@ export function SevkiyatKimlikModal({
           Prototip ve Sıcak Dövme yetkilisi
         </h2>
         <p className="mt-1 text-sm text-soluk">
-          İşlemi yapan Prototip personelini ve {TESLIM_ALAN_BIRIM} çalışanını girin. Teslimde Prototip teslim eden,
-          dönüşte teslim alan olur; tutanak, dönüş kayıtları ve geçmiş bu adlarla oluşturulur.
+          İşlemi yapan Prototip personelini ve {TESLIM_ALAN_BIRIM} çalışanını girin. Sevkte Prototip teslim eden, iadede
+          teslim alan taraftır; zimmet tutanağı, iade / uygunsuzluk kayıtları ve geçmiş bu adlarla oluşturulur.
         </p>
 
         {/* Teslim eden */}
@@ -134,18 +134,18 @@ export function SevkiyatKimlikModal({
   );
 }
 
-/** "Okudum, onaylıyorum" teslim şartları */
+/** "Okudum, onaylıyorum" zimmet ve kullanım şartları */
 export function SozlesmeModal({ ad, onOnayla, onKapat }: { ad: string; onOnayla: () => void; onKapat: () => void }) {
   const maddeler = SOZLESME_MADDELERI[SOZLESME_SURUMU];
   return (
     <Kabuk baslikId="sv-sozlesme" onArkaPlan={onKapat}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Teslim şartları ({SOZLESME_SURUMU})</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Zimmet ve kullanım şartları ({SOZLESME_SURUMU})</p>
       <h2 id="sv-sozlesme" className="mt-0.5 text-xl font-extrabold text-white">
-        Ödünç Malzeme Teslim Beyanı
+        Zimmet Teslim Beyanı
       </h2>
       <p className="mt-3 text-sm text-metin">
-        Ben, <strong className="text-white">{ad}</strong>, {TESLIM_ALAN_BIRIM} birimi adına {TESLIM_EDEN_BIRIM}nden teslim
-        aldığım malzemeyle ilgili olarak;
+        Ben, <strong className="text-white">{ad}</strong>, {TESLIM_ALAN_BIRIM} birimi adına {TESLIM_EDEN_BIRIM}nden geçici
+        tahsis kapsamında zimmetime aldığım malzemeyle ilgili olarak;
       </p>
       <ol className="mt-3 space-y-2">
         {maddeler.map((m, i) => (
@@ -290,7 +290,7 @@ export function SilmeOnayModal({
 
   return (
     <Kabuk baslikId="sv-sil" onArkaPlan={mesgul ? undefined : onKapat}>
-      <p className="text-xs font-semibold uppercase tracking-wider text-red-300">Sevkiyatı sil</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-red-300">Sevk kaydını sil</p>
       <h2 id="sv-sil" className="mt-0.5 text-xl font-extrabold text-white">
         {no} silinsin mi?
       </h2>
@@ -312,8 +312,8 @@ export function SilmeOnayModal({
         </p>
       )}
       <p className="mt-3 text-sm text-soluk">
-        Kayıt ve etiket fotoğrafı <strong className="text-red-300">kalıcı olarak</strong> silinir; bu işlem geri alınamaz.
-        Gerekirse silmeden önce &quot;Tutanak PDF&quot; ile bir kopyasını indirin.
+        Kayıt ve izlenebilirlik etiketi fotoğrafı <strong className="text-red-300">kalıcı olarak</strong> silinir; bu işlem geri alınamaz.
+        Gerekirse silmeden önce &quot;Zimmet tutanağı&quot; ile bir kopyasını indirin.
       </p>
       {hata && (
         <p role="alert" className="mt-3 rounded-lg border border-hata/40 bg-hata/10 px-3 py-2 text-sm text-hata">

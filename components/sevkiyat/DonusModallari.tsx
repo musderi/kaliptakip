@@ -30,8 +30,8 @@ function Ozet({ d }: { d: Donus }) {
       </p>
       {d.ariza_turu && (
         <p className="text-soluk">
-          Arıza: <span className="text-metin">{d.ariza_turu}</span>
-          {d.olasi_neden ? ` • Olası neden: ${d.olasi_neden}` : ""}
+          Hata türü: <span className="text-metin">{d.ariza_turu}</span>
+          {d.olasi_neden ? ` • Olası kök neden: ${d.olasi_neden}` : ""}
         </p>
       )}
     </div>
@@ -50,7 +50,7 @@ function Hata({ mesaj }: { mesaj: string | null }) {
 const girdi =
   "w-full rounded-xl border border-cizgi bg-zemin px-3 py-2.5 text-sm text-metin outline-none focus:border-vurgu focus:ring-2 focus:ring-vurgu/40";
 
-/** Prototip değerlendirmesi: kesin kök neden + karar */
+/** Kök neden analizi (Prototip): kök neden + uygunsuz ürün kararı */
 export function DegerlendirModal({
   donus,
   personel,
@@ -73,8 +73,8 @@ export function DegerlendirModal({
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
-    if (!kok.trim()) return setHata("Kök nedeni yazın.");
-    if (kisi.trim().length < 2) return setHata("Değerlendiren Prototip personelini seçin.");
+    if (!kok.trim()) return setHata("Kök nedeni girin.");
+    if (kisi.trim().length < 2) return setHata("Analizi yapan Prototip personelini seçin.");
     setMesgul(true);
     try {
       await onKaydet(kok.trim(), karar, not, kisi.trim());
@@ -87,13 +87,13 @@ export function DegerlendirModal({
   return (
     <Kabuk id="dn-deg" onKapat={mesgul ? undefined : onKapat}>
       <form onSubmit={gonder}>
-        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Prototip değerlendirmesi</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Kök neden analizi (Prototip)</p>
         <h2 id="dn-deg" className="mt-0.5 text-xl font-extrabold text-white">
           {donusNo(donus.id, donus.created_at)}
         </h2>
         <Ozet d={donus} />
         <label className="mt-4 block">
-          <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-soluk">Kesin kök neden</span>
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-soluk">Kök neden</span>
           <input list="dn-kok-oneri" value={kok} onChange={(e) => setKok(e.target.value)} maxLength={120} className={girdi} />
           <datalist id="dn-kok-oneri">
             {nedenOnerileri.map((n) => (
@@ -102,7 +102,7 @@ export function DegerlendirModal({
           </datalist>
         </label>
         <fieldset className="mt-3">
-          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-soluk">Karar</legend>
+          <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-soluk">Uygunsuz ürün kararı</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["tamir", "hurda"] as const).map((k) => (
               <button
@@ -119,12 +119,12 @@ export function DegerlendirModal({
                     : "border-cizgi bg-zemin text-soluk hover:text-white"
                 }`}
               >
-                {k === "tamir" ? "🔧 Tamir edilecek" : "✕ Hurda"}
+                {k === "tamir" ? "🔧 Onarım (yeniden işleme)" : "✕ Hurda (ıskarta)"}
               </button>
             ))}
           </div>
           {karar === "hurda" && donus.tamir_durumu !== "hurda" && (
-            <p className="mt-2 text-xs text-uyari">Hurda kararı hemen uygulanır; parça bozuk stoktan kalıcı olarak düşer.</p>
+            <p className="mt-2 text-xs text-uyari">Hurda kararı hemen uygulanır; ürün uygunsuz stoktan kalıcı olarak düşülür.</p>
           )}
         </fieldset>
         <label className="mt-3 block">
@@ -132,7 +132,7 @@ export function DegerlendirModal({
           <textarea rows={2} value={not} onChange={(e) => setNot(e.target.value)} maxLength={1000} className={girdi} />
         </label>
         <div className="mt-3 rounded-xl border border-cizgi bg-zemin/40 p-3">
-          <PersonelSecici deger={kisi} onDegis={setKisi} etiket="Değerlendiren" />
+          <PersonelSecici deger={kisi} onDegis={setKisi} etiket="Analizi yapan" />
         </div>
         <Hata mesaj={hata} />
         <div className="mt-5 flex gap-2">
@@ -140,7 +140,7 @@ export function DegerlendirModal({
             Vazgeç
           </button>
           <button type="submit" disabled={mesgul} className="flex-[2] rounded-xl bg-vurgu py-3 text-sm font-bold text-white hover:bg-vurgu-acik disabled:opacity-60">
-            {mesgul ? "Kaydediliyor…" : "Değerlendirmeyi kaydet"}
+            {mesgul ? "Kaydediliyor…" : "Analizi kaydet"}
           </button>
         </div>
       </form>
@@ -149,13 +149,13 @@ export function DegerlendirModal({
 }
 
 const ADIM_ACIKLAMA: Partial<Record<TamirDurumu, string>> = {
-  tamirde: "Parça tamire alındı.",
-  tamir_edildi: "Tamir tamamlandı. Ödünç malzemede parça bozuk stoktan sağlam stoğa geçer.",
-  hurda: "Parça hurdaya ayrılır ve kalıcı olarak düşer.",
-  teslim_edildi: "Tamir edilen parça Sıcak Pres'e geri teslim edildi.",
+  tamirde: "Ürün onarıma alındı.",
+  tamir_edildi: "Onarım tamamlandı. Geçici tahsis edilen malzemede ürün uygunsuz stoktan kullanılabilir stoğa geçer.",
+  hurda: "Ürün hurdaya ayrılır ve envanterden kalıcı olarak düşülür.",
+  teslim_edildi: "Onarılan ekipman parçası Sıcak Dövme birimine iade edildi.",
 };
 
-/** Tamir sürecinde bir sonraki adım */
+/** Onarım sürecinde bir sonraki adım */
 export function TamirModal({
   donus,
   hedef,
@@ -189,7 +189,7 @@ export function TamirModal({
   return (
     <Kabuk id="dn-tamir" onKapat={mesgul ? undefined : onKapat}>
       <form onSubmit={gonder}>
-        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Tamir süreci</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Onarım süreci</p>
         <h2 id="dn-tamir" className="mt-0.5 text-xl font-extrabold text-white">
           {TAMIR_DURUM_ETIKET[hedef]}
         </h2>
@@ -202,7 +202,7 @@ export function TamirModal({
             value={not}
             onChange={(e) => setNot(e.target.value)}
             maxLength={1000}
-            placeholder={hedef === "tamir_edildi" ? "ör. Kaynaklandı, taşlandı, ölçü kontrol edildi" : ""}
+            placeholder={hedef === "tamir_edildi" ? "ör. Kaynak + taşlama yapıldı, ölçü kontrolü uygun" : ""}
             className={girdi}
           />
         </label>

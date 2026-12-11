@@ -65,9 +65,9 @@ export default function DepoKalemSatiri({ kalem, mesgul, ringSutunu, onDegerAyar
           {(kalem.bozuk_stok ?? 0) > 0 && (
             <span
               className="ml-2 inline-block rounded-full border border-uyari/60 bg-uyari/15 px-2 py-0.5 align-middle text-[11px] font-bold text-uyari"
-              title="Dış sevkiyattan bozuk dönen, tamir bekleyen adet (kullanılabilir stoğa dahil değil)"
+              title="Dış sevkiyattan uygunsuz iade edilen, onarım bekleyen adet (karantina; kullanılabilir stoğa dahil değil)"
             >
-              🔧 {kalem.bozuk_stok} bozuk / tamirde
+              🔧 {kalem.bozuk_stok} uygunsuz / onarımda
             </span>
           )}
         </p>

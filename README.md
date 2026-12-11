@@ -67,8 +67,8 @@ değişiklik uygulanmaz.
 3. Prototip biriminin malzemeye yapıştırdığı etiketin fotoğrafını **Fotoğraf çek / Fotoğraf yükle** ile ekler.
    Fotoğraf tarayıcıda küçültülür (en uzun kenar 1600 px, JPEG ≈ 150–350 KB; boyut sınırı yok) ve telefonun
    yatay/dikey çekim yönü otomatik düzeltilir.
-4. 4 maddelik **teslim şartlarını** okuyup "Okudum, onaylıyorum" der.
-5. **PDF'e dönüştür ve kaydet**: kayıt oluşur ve resmi **Kalıp Dış Sevkiyat Teslim Tutanağı** (A4) indirilir —
+4. 4 maddelik **zimmet ve kullanım şartlarını** okuyup "Okudum, onaylıyorum" der.
+5. **PDF'e dönüştür ve kaydet**: kayıt oluşur ve resmi **Kalıp Dış Sevkiyat Zimmet Teslim Tutanağı** (A4) indirilir —
    beyan metni, bilgi tablosu, teslim şartları, imza alanları ve en altta etiket fotoğrafı (yatay fotoğraf 1.
    sayfaya sığar, dikey fotoğraf 2. sayfada tam boy).
 
@@ -76,28 +76,33 @@ değişiklik uygulanmaz.
 **Prototip birimi tarafından onayla** ve **Sil** düğmeleri bulunur. Silme onay penceresiyle yapılır; kayıt ve etiket fotoğrafı kalıcı olarak silinir. Onay, onaylayan Prototip personelinin adı ve tarihiyle
 kaydedilir ve sonradan indirilen PDF'e işlenir.
 
-### Dönüş / bozuk parça ve tamir takibi (📥 sekmesi)
+### İade ve uygunsuzluk yönetimi (📥 sekmesi)
 
-- **Ne geliyor?** Ödünç verdiğimiz malzeme (dışarıdaki sevkiyatlardan seçilir) **veya** presin tamir için
-  getirdiği kendi parçası.
-- **Durum:** Sağlam / Bozuk (tamir) / Hurda.
-- **Bozulma hikâyesi (5N1K)** — getiren kişi anlatır: Ne oldu (arıza türü), Nerede (süreç), Hangi makine,
-  Ne zaman, Kaç vuruş / parça çalıştı, Olası neden, Nasıl oldu (hikâye) ve 1–4 fotoğraf. Daha önce yazılan arıza
-  türleri, nedenler ve makineler öneri olarak gelir; liste kullanıcıların yazdıklarından oluşur.
-- **Prototip değerlendirmesi:** kesin kök neden + karar (tamir / hurda).
-- **Tamir süreci:** Tamir bekliyor → Tamirde → Tamir edildi / Hurda; presin parçası için → Prese teslim edildi.
+- **İade türü:** Geçici tahsis iadesi (zimmetteki sevk kayıtlarından seçilir) **veya** Sıcak Dövme ekipman
+  parçası (onarım talebi).
+- **Uygunluk durumu:** Uygun / Uygunsuz (onarılabilir) / Hurda (ıskarta).
+- **Uygunsuzluk bildirimi** (bildiren doldurur): hata türü (hata modu), proses adımı, ekipman / pres no, tespit
+  tarihi, çevrim (vuruş) sayısı, olası kök neden (ön değerlendirme), uygunsuzluk tanımı ve 1–4 kanıt fotoğrafı.
+  Daha önce girilen hata türleri, kök nedenler ve ekipmanlar öneri olarak gelir.
+- **Kök neden analizi (Prototip):** kök neden + uygunsuz ürün kararı (onarım / hurda).
+- **Onarım süreci:** Onarım bekliyor → Onarımda → Onarıldı / Hurdaya ayrıldı; ekipman parçası için → Sıcak
+  Dövme'ye iade edildi.
 
-**Depo stoğuna etkisi** (yalnızca depodan ödünç verilen malzemede; her biri depo geçmişine "Sevkiyat ·" olarak yazılır):
-sevkiyat çıkışında stoktan düşülür · sağlam dönüş stoğa eklenir · bozuk dönüş depoda **bozuk / tamirde** olarak
-tutulur (kullanılabilir stoğa dahil değil) · tamir edilince sağlam stoğa geçer · hurda kalıcı olarak düşer.
-Dönüş kaydı olan sevkiyat silinemez; silinen sevkiyatın düşülen stoğu geri eklenir.
+**Envanter etkisi** (yalnızca depodan geçici tahsis edilen malzemede; her biri depo geçmişine "Sevkiyat ·" olarak
+yazılır): zimmetli sevkte stoktan düşülür · uygun iade stoğa alınır · uygunsuz iade depoda **uygunsuz / onarımda**
+(karantina) olarak ayrı tutulur · onarılınca kullanılabilir stoğa geçer · hurda kalıcı olarak düşülür. İade kaydı
+olan sevk kaydı silinemez; silinen sevkin düşülen stoğu geri alınır.
 
 ### Raporlar (📊 sekmesi)
 
-Tarih aralığı seçilir (Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tümü). Ekranda özet kartları ve arıza / neden dağılımı;
-**Excel raporu** 6 sayfadır: Özet, Sevkiyatlar, Malzeme Özeti, Dönüş ve Bozuk Kayıtları, **Bozulma Analizi**
-(arıza türü, neden, süreç, makine, parça ve aya göre Pareto; ortalama vuruş ve kullanım günü ile kalıp ömrü),
-Tamir Takibi.
+Tarih aralığı seçilir (Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tümü). Ekranda göstergeler (uygunsuzluk oranı, onarım
+bekleyen vb.) ve Pareto dağılımları; **Excel raporu** 6 sayfadır: Özet, Sevk Kayıtları, Malzeme Özeti, İade ve
+Uygunsuzluk Kayıtları, **Uygunsuzluk Analizi** (hata türü, kök neden, proses adımı, ekipman, parça ve aya göre
+Pareto; ortalama çevrim sayısı ve kullanım süresi ile takım ömrü), Onarım Takibi.
+
+**Terminoloji:** Ekran, PDF ve Excel metinleri KYS (ISO 9001) terimleriyle yazılmıştır: geçici tahsis / zimmet,
+uygun / uygunsuz ürün, hata türü (hata modu), proses adımı, kök neden analizi, uygunsuz ürün kararı, onarım,
+hurda (ıskarta), izlenebilirlik etiketi, takım ömrü.
 
 Depolama: yalnızca sıkıştırılmış fotoğraf Supabase Storage'daki özel `sevkiyat-fotograflari` kovasında saklanır;
 PDF saklanmaz, her indirmede kayıttan yeniden üretilir. PDF yazı tipi `public/fonts` altında, Türkçe karakterli

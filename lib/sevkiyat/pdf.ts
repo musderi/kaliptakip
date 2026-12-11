@@ -126,8 +126,8 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   const no = belgeNo(s.id, s.created_at);
   const { gun, saat } = gunSaat(s.created_at);
   doc.setProperties({
-    title: `Kalıp Dış Sevkiyat Teslim Tutanağı ${no}`,
-    subject: "Prototip Bölümü → Sıcak Dövme ödünç malzeme teslimi",
+    title: `Kalıp Dış Sevkiyat Zimmet Teslim Tutanağı ${no}`,
+    subject: "Prototip Bölümü → Sıcak Dövme geçici tahsis (zimmet) teslimi",
     author: SIRKET_UNVANI,
     creator: "kaliptakip.site",
   });
@@ -137,7 +137,7 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   doc.setFont(FONT, "bold");
   doc.setFontSize(15);
   doc.setTextColor(...LACIVERT);
-  doc.text("KALIP DIŞ SEVKİYAT TESLİM TUTANAĞI", SAYFA_G / 2, y, { align: "center" });
+  doc.text("KALIP DIŞ SEVKİYAT ZİMMET TESLİM TUTANAĞI", SAYFA_G / 2, y, { align: "center" });
   y += 5.5;
   doc.setFont(FONT, "normal");
   doc.setFontSize(9);
@@ -149,9 +149,9 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   const beyan =
     `${SIRKET_UNVANI} bünyesinde, ${s.teslim_alan_birim} biriminden ${s.teslim_alan}, ${gun} tarihinde ` +
     `saat ${saat} itibarıyla ${s.teslim_eden_birim}nden${s.teslim_eden ? ` ${s.teslim_eden} tarafından teslim edilen,` : ""} ` +
-    `aşağıda bilgileri yer alan malzemeyi ödünç olarak ` +
-    `teslim aldığını, malzeme üzerindeki etiketin fotoğrafını bu tutanağa eklediğini ve teslim şartlarını ` +
-    `okuyup onayladığını beyan etmiştir.`;
+    `aşağıda bilgileri yer alan malzemeyi geçici tahsis kapsamında zimmetine teslim aldığını, malzeme üzerindeki ` +
+    `izlenebilirlik etiketinin fotoğrafını bu tutanağa eklediğini ve zimmet ve kullanım şartlarını okuyup ` +
+    `onayladığını beyan etmiştir.`;
   doc.setFontSize(10);
   doc.setTextColor(20, 24, 40);
   const satirlar = doc.splitTextToSize(beyan, ICERIK_G) as string[];
@@ -177,7 +177,7 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
     [B("Ölçü Grubu"), s.olcu_grubu, B("Kategori"), s.kategori],
     [B("Malzeme"), { content: s.parca, styles: { fontStyle: "bold" } }, B("Ring Çapı"), s.ring_capi ? `Ø${s.ring_capi} mm` : "—"],
     [B("Adet"), { content: `${s.adet}`, styles: { fontStyle: "bold" } }, B("Açıklama"), s.aciklama || "—"],
-    [B("Teslim Şartları"), genis(`Okudum, onaylıyorum — ${s.teslim_alan}, ${gun} ${saat}`)],
+    [B("Zimmet Şartları"), genis(`Okudum, onaylıyorum — ${s.teslim_alan}, ${gun} ${saat}`)],
     [
       B("Prototip Birimi Onayı"),
       genis(onayMetni, {
@@ -215,7 +215,7 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   doc.setFont(FONT, "bold");
   doc.setFontSize(9.5);
   doc.setTextColor(...LACIVERT);
-  doc.text(`TESLİM ŞARTLARI (${s.sozlesme_surumu})`, KENAR, y);
+  doc.text(`ZİMMET VE KULLANIM ŞARTLARI (${s.sozlesme_surumu})`, KENAR, y);
   y += 4.5;
   doc.setFont(FONT, "normal");
   doc.setFontSize(8.3);
@@ -295,7 +295,7 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
   doc.setFont(FONT, "bold");
   doc.setFontSize(9.5);
   doc.setTextColor(...LACIVERT);
-  doc.text(`MALZEME ETİKETİ FOTOĞRAFI${doc.getNumberOfPages() > 1 ? ` (Ek — ${no})` : ""}`, KENAR, y);
+  doc.text(`İZLENEBİLİRLİK ETİKETİ FOTOĞRAFI${doc.getNumberOfPages() > 1 ? ` (Ek — ${no})` : ""}`, KENAR, y);
   y += 3;
   const x = KENAR + (ICERIK_G - boyut.g) / 2;
   doc.setDrawColor(190, 198, 215);
@@ -321,5 +321,5 @@ export async function tutanakPdfIndir(s: Sevkiyat, fotoDataUrl: string, fotoG: n
     doc.text(`${no} • Sayfa ${i} / ${toplam}`, SAYFA_G - KENAR, SAYFA_Y - ALT_BOSLUK + 7.5, { align: "right" });
   }
 
-  doc.save(`Sevkiyat_Tutanagi_${no}.pdf`);
+  doc.save(`Zimmet_Teslim_Tutanagi_${no}.pdf`);
 }

@@ -87,10 +87,10 @@ export default function RaporSekmesi({ surum, bildir }: { surum: number; bildir:
       <section className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold text-white">Dış Sevkiyat Raporu</h2>
+            <h2 className="text-xl font-extrabold text-white">Dış Sevkiyat ve Uygunsuzluk Raporu</h2>
             <p className="mt-1 text-sm text-soluk">
-              Ne gitti, ne döndü, ne bozuldu ve neden bozuldu. Excel raporu 6 sayfadır: Özet, Sevkiyatlar, Malzeme Özeti,
-              Dönüş ve Bozuk Kayıtları, Bozulma Analizi (kalıp ömrü dahil), Tamir Takibi.
+              Sevk, iade ve uygunsuzluk göstergeleri. Excel raporu 6 sayfadır: Özet, Sevk Kayıtları, Malzeme Özeti, İade
+              ve Uygunsuzluk Kayıtları, Uygunsuzluk Analizi (Pareto, takım ömrü dahil), Onarım Takibi.
             </p>
           </div>
           <button
@@ -134,18 +134,18 @@ export default function RaporSekmesi({ surum, bildir }: { surum: number; bildir:
       {ozet && (
         <div className={yukleniyor ? "opacity-60 transition-opacity" : "transition-opacity"}>
           <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-            <Kart baslik="Giden" deger={`${ozet.gidenAdet}`} alt={`${ozet.sevkiyatSayisi} sevkiyat`} />
-            <Kart baslik="Hâlâ dışarıda" deger={`${ozet.disaridaAdet}`} alt="bu dönemin sevkiyatlarından" />
-            <Kart baslik="Sağlam dönen" deger={`${ozet.saglamAdet}`} renk="text-basari" />
-            <Kart baslik="Bozuk / Hurda" deger={`${ozet.bozukAdet} / ${ozet.hurdaAdet}`} renk="text-uyari" alt={`presin parçası: ${ozet.presParcaAdet}`} />
-            <Kart baslik="Hasar oranı" deger={yuzde(ozet.hasarOrani)} alt="dönen ödünç malzemede" renk={ozet.hasarOrani && ozet.hasarOrani > 20 ? "text-red-300" : "text-white"} />
-            <Kart baslik="Tamir bekleyen" deger={`${ozet.acikTamir}`} alt="şu an (dönemden bağımsız)" />
-            <Kart baslik="En sık arıza" deger={ozet.enSikAriza?.deger ?? "—"} alt={ozet.enSikAriza ? `${ozet.enSikAriza.adet} adet` : undefined} kucuk />
-            <Kart baslik="En sık neden" deger={ozet.enSikNeden?.deger ?? "—"} alt={ozet.enSikNeden ? `${ozet.enSikNeden.adet} adet` : undefined} kucuk />
+            <Kart baslik="Sevk edilen" deger={`${ozet.gidenAdet}`} alt={`${ozet.sevkiyatSayisi} sevk kaydı`} />
+            <Kart baslik="Zimmette" deger={`${ozet.disaridaAdet}`} alt="bu dönemin sevklerinden, iade edilmemiş" />
+            <Kart baslik="Uygun iade" deger={`${ozet.saglamAdet}`} renk="text-basari" />
+            <Kart baslik="Uygunsuz / Hurda" deger={`${ozet.bozukAdet} / ${ozet.hurdaAdet}`} renk="text-uyari" alt={`ekipman parçası: ${ozet.presParcaAdet}`} />
+            <Kart baslik="Uygunsuzluk oranı" deger={yuzde(ozet.hasarOrani)} alt="iade edilen tahsisli malzemede" renk={ozet.hasarOrani && ozet.hasarOrani > 20 ? "text-red-300" : "text-white"} />
+            <Kart baslik="Onarım bekleyen" deger={`${ozet.acikTamir}`} alt="güncel (dönemden bağımsız)" />
+            <Kart baslik="En sık hata türü" deger={ozet.enSikAriza?.deger ?? "—"} alt={ozet.enSikAriza ? `${ozet.enSikAriza.adet} adet` : undefined} kucuk />
+            <Kart baslik="En sık kök neden" deger={ozet.enSikNeden?.deger ?? "—"} alt={ozet.enSikNeden ? `${ozet.enSikNeden.adet} adet` : undefined} kucuk />
           </section>
           <section className="mt-4 grid gap-4 lg:grid-cols-2">
-            <Dagilim baslik="Arıza türüne göre (ne oldu?)" gruplar={ozet.arizaDagilimi} />
-            <Dagilim baslik="Nedene göre (kök neden / tahmin)" gruplar={ozet.nedenDagilimi} />
+            <Dagilim baslik="Hata türüne göre (Pareto)" gruplar={ozet.arizaDagilimi} />
+            <Dagilim baslik="Kök nedene göre (Pareto)" gruplar={ozet.nedenDagilimi} />
           </section>
         </div>
       )}
@@ -171,7 +171,7 @@ function Dagilim({ baslik, gruplar }: { baslik: string; gruplar: Grup[] }) {
     <div className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
       <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">{baslik}</h3>
       {gruplar.length === 0 ? (
-        <p className="mt-3 text-sm text-soluk">Bu dönemde bozuk / hurda kaydı yok.</p>
+        <p className="mt-3 text-sm text-soluk">Bu dönemde uygunsuzluk kaydı bulunmuyor.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {gruplar.slice(0, 8).map((g) => (
@@ -180,7 +180,7 @@ function Dagilim({ baslik, gruplar }: { baslik: string; gruplar: Grup[] }) {
                 <span className="truncate font-semibold text-metin">{g.deger}</span>
                 <span className="shrink-0 font-mono text-xs text-soluk">
                   {g.adet} adet • %{Math.round(g.yuzde)}
-                  {g.ortVurus !== null ? ` • ort. ${g.ortVurus.toLocaleString("tr-TR")} vuruş` : ""}
+                  {g.ortVurus !== null ? ` • ort. ${g.ortVurus.toLocaleString("tr-TR")} çevrim` : ""}
                   {g.ortGun !== null ? ` • ${g.ortGun} gün` : ""}
                 </span>
               </div>

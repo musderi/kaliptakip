@@ -138,7 +138,7 @@ function baslikSatiri(s: Worksheet, metin: string) {
 function grupTablosu(s: Worksheet, baslik: string, gruplar: Grup[], etiket: string) {
   s.addRow([]);
   baslikSatiri(s, baslik);
-  const h = s.addRow([etiket, "Kayıt", "Adet", "Pay (%)", "Kümülatif (%)", "Ort. vuruş / parça", "Ort. kullanım (gün)"]);
+  const h = s.addRow([etiket, "Kayıt", "Adet", "Pay (%)", "Kümülatif (%)", "Ort. çevrim (vuruş)", "Ort. kullanım süresi (gün)"]);
   h.eachCell((c) => {
     c.font = { bold: true, color: { argb: "FFFFFFFF" } };
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF213885" } };
@@ -160,7 +160,7 @@ function grupTablosu(s: Worksheet, baslik: string, gruplar: Grup[], etiket: stri
 export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, donemEtiketi: string) {
   const ExcelJS = (await import("exceljs")).default;
   const kitap = new ExcelJS.Workbook();
-  kitap.creator = "Sinerji Yüksek Teknoloji - Kalıp Dış Sevkiyat";
+  kitap.creator = "Sinerji Yüksek Teknoloji - Kalıp Dış Sevkiyat ve Uygunsuzluk Yönetimi";
   kitap.created = new Date();
   const harita = sevkiyatHaritasi(v);
   const oz = raporOzeti(v);
@@ -170,24 +170,24 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
   const ozet = kitap.addWorksheet("Özet");
   ozet.getColumn(1).width = 40;
   ozet.getColumn(2).width = 40;
-  const b = ozet.addRow(["SİNERJİ YÜKSEK TEKNOLOJİ — Kalıp Dış Sevkiyat Raporu"]);
+  const b = ozet.addRow(["SİNERJİ YÜKSEK TEKNOLOJİ — Kalıp Dış Sevkiyat ve Uygunsuzluk Raporu"]);
   b.font = { bold: true, size: 14, color: { argb: "FF081849" } };
   ozet.addRow([`Dönem: ${donemEtiketi}`]);
   ozet.addRow([`Oluşturma: ${tarihYaz(new Date().toISOString())}`]);
   ozet.addRow([]);
   const satirlar: [string, string | number][] = [
-    ["Sevkiyat sayısı (Prototip → Sıcak Dövme)", oz.sevkiyatSayisi],
-    ["Giden toplam adet", oz.gidenAdet],
-    ["Bu sevkiyatlardan hâlâ dışarıda olan adet", oz.disaridaAdet],
-    ["Dönen ödünç malzeme (adet)", oz.donenAdet],
-    ["  • Sağlam dönen", oz.saglamAdet],
-    ["  • Bozuk dönen (tamir)", oz.bozukAdet],
-    ["  • Hurda", oz.hurdaAdet],
-    ["Presin tamire getirdiği kendi parçaları (adet)", oz.presParcaAdet],
-    ["Hasar oranı (ödünç malzemede bozuk + hurda / dönen)", yuzde(oz.hasarOrani)],
-    ["Şu an tamir bekleyen / tamirde (adet)", oz.acikTamir],
-    ["En sık arıza türü", oz.enSikAriza ? `${oz.enSikAriza.deger} (${oz.enSikAriza.adet} adet)` : "—"],
-    ["En sık neden", oz.enSikNeden ? `${oz.enSikNeden.deger} (${oz.enSikNeden.adet} adet)` : "—"],
+    ["Sevk kaydı sayısı (Prototip → Sıcak Dövme)", oz.sevkiyatSayisi],
+    ["Sevk edilen toplam adet", oz.gidenAdet],
+    ["Bu sevklerden zimmette kalan (iade edilmemiş) adet", oz.disaridaAdet],
+    ["İade edilen geçici tahsisli malzeme (adet)", oz.donenAdet],
+    ["  • Uygun", oz.saglamAdet],
+    ["  • Uygunsuz (onarılabilir)", oz.bozukAdet],
+    ["  • Hurda (ıskarta)", oz.hurdaAdet],
+    ["Sıcak Dövme ekipman parçası onarım talepleri (adet)", oz.presParcaAdet],
+    ["Uygunsuzluk oranı (tahsisli malzemede uygunsuz + hurda / iade)", yuzde(oz.hasarOrani)],
+    ["Güncel onarım bekleyen / onarımda (adet)", oz.acikTamir],
+    ["En sık hata türü", oz.enSikAriza ? `${oz.enSikAriza.deger} (${oz.enSikAriza.adet} adet)` : "—"],
+    ["En sık kök neden", oz.enSikNeden ? `${oz.enSikNeden.deger} (${oz.enSikNeden.adet} adet)` : "—"],
   ];
   for (const [a, d] of satirlar) {
     const r = ozet.addRow([a, d]);
@@ -197,7 +197,7 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
   // 2) Sevkiyatlar
   sayfaEkle(
     kitap,
-    "Sevkiyatlar",
+    "Sevk Kayıtları",
     [
       { header: "Belge No", key: "no", width: 16 },
       { header: "Tarih", key: "tarih", width: 17 },
@@ -207,12 +207,12 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
       { header: "Kategori", key: "kategori", width: 15 },
       { header: "Malzeme", key: "parca", width: 26 },
       { header: "Ring Çapı", key: "cap", width: 10 },
-      { header: "Giden Adet", key: "adet", width: 11 },
-      { header: "Sağlam Dönen", key: "saglam", width: 13 },
-      { header: "Bozuk Dönen", key: "bozuk", width: 12 },
+      { header: "Sevk Adedi", key: "adet", width: 11 },
+      { header: "Uygun İade", key: "saglam", width: 12 },
+      { header: "Uygunsuz İade", key: "bozuk", width: 13 },
       { header: "Hurda", key: "hurda", width: 8 },
-      { header: "Dışarıda", key: "disarida", width: 10 },
-      { header: "Durum", key: "durum", width: 16 },
+      { header: "Zimmette", key: "disarida", width: 10 },
+      { header: "İade Durumu", key: "durum", width: 16 },
       { header: "Prototip Onayı", key: "onay", width: 24 },
       { header: "Açıklama", key: "aciklama", width: 30 },
     ],
@@ -232,7 +232,7 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
         bozuk: s.iade_bozuk ?? 0,
         hurda: s.iade_hurda ?? 0,
         disarida,
-        durum: disarida === 0 ? "Tamamı döndü" : disarida === s.adet ? "Dışarıda" : "Kısmen döndü",
+        durum: disarida === 0 ? "İade tamamlandı" : disarida === s.adet ? "Zimmette" : "Kısmi iade",
         onay: s.prototip_onay ? `${s.prototip_onaylayan ?? ""}, ${tarihYaz(s.prototip_onay_tarihi)}` : "Bekliyor",
         aciklama: s.aciklama ?? "",
       };
@@ -259,13 +259,13 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
       { header: "Ölçü Grubu", key: "grup", width: 15 },
       { header: "Kategori", key: "kategori", width: 15 },
       { header: "Malzeme", key: "parca", width: 28 },
-      { header: "Sevkiyat", key: "sevkiyat", width: 10 },
-      { header: "Giden Adet", key: "giden", width: 11 },
-      { header: "Sağlam Dönen", key: "saglam", width: 13 },
-      { header: "Bozuk Dönen", key: "bozuk", width: 12 },
+      { header: "Sevk Kaydı", key: "sevkiyat", width: 11 },
+      { header: "Sevk Adedi", key: "giden", width: 11 },
+      { header: "Uygun İade", key: "saglam", width: 12 },
+      { header: "Uygunsuz İade", key: "bozuk", width: 13 },
       { header: "Hurda", key: "hurda", width: 8 },
-      { header: "Dışarıda", key: "disarida", width: 10 },
-      { header: "Hasar Oranı", key: "oran", width: 12 },
+      { header: "Zimmette", key: "disarida", width: 10 },
+      { header: "Uygunsuzluk Oranı", key: "oran", width: 17 },
     ],
     [...malzeme.values()]
       .sort((a, b) => (b.giden as number) - (a.giden as number))
@@ -278,40 +278,40 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
   // 4) Dönüş ve bozuk kayıtları
   sayfaEkle(
     kitap,
-    "Dönüş ve Bozuk Kayıtları",
+    "İade ve Uygunsuzluk Kayıtları",
     [
       { header: "Kayıt No", key: "no", width: 16 },
       { header: "Tarih", key: "tarih", width: 17 },
-      { header: "Kaynak", key: "kaynak", width: 18 },
+      { header: "İade Türü / Sevk No", key: "kaynak", width: 20 },
       { header: "Malzeme / Parça", key: "parca", width: 26 },
       { header: "Ölçü Grubu", key: "grup", width: 14 },
       { header: "Adet", key: "adet", width: 7 },
-      { header: "Durum", key: "durum", width: 9 },
-      { header: "Getiren (Sıcak Dövme)", key: "getiren", width: 20 },
+      { header: "Uygunluk", key: "durum", width: 10 },
+      { header: "Bildiren (Sıcak Dövme)", key: "getiren", width: 20 },
       { header: "Teslim Alan (Prototip)", key: "alan", width: 20 },
-      { header: "Ne oldu? (Arıza türü)", key: "ariza", width: 20 },
-      { header: "Nerede oldu?", key: "surec", width: 16 },
-      { header: "Makine / Pres", key: "makine", width: 14 },
-      { header: "Ne zaman?", key: "olay", width: 12 },
-      { header: "Vuruş / Parça Sayısı", key: "vurus", width: 12 },
-      { header: "Kullanım (gün)", key: "gun", width: 10 },
-      { header: "Olası Neden (getiren)", key: "neden", width: 20 },
-      { header: "Bozulma Hikâyesi", key: "hikaye", width: 60 },
-      { header: "Kök Neden (Prototip)", key: "kok", width: 20 },
-      { header: "Karar", key: "karar", width: 9 },
-      { header: "Değerlendiren", key: "degerlendiren", width: 18 },
-      { header: "Tamir Durumu", key: "tamir", width: 18 },
-      { header: "Fotoğraf", key: "foto", width: 9 },
+      { header: "Hata Türü (Hata Modu)", key: "ariza", width: 20 },
+      { header: "Proses Adımı", key: "surec", width: 16 },
+      { header: "Ekipman / Pres No", key: "makine", width: 15 },
+      { header: "Tespit Tarihi", key: "olay", width: 12 },
+      { header: "Çevrim (Vuruş) Sayısı", key: "vurus", width: 13 },
+      { header: "Kullanım Süresi (gün)", key: "gun", width: 12 },
+      { header: "Olası Kök Neden (Ön Değerlendirme)", key: "neden", width: 24 },
+      { header: "Uygunsuzluk Tanımı", key: "hikaye", width: 60 },
+      { header: "Kök Neden (Prototip Analizi)", key: "kok", width: 22 },
+      { header: "Uygunsuz Ürün Kararı", key: "karar", width: 14 },
+      { header: "Analizi Yapan", key: "degerlendiren", width: 18 },
+      { header: "Onarım Durumu", key: "tamir", width: 20 },
+      { header: "Kanıt Fotoğrafı", key: "foto", width: 10 },
     ],
     v.donusler.map((d) => ({
       no: donusNo(d.id, d.created_at),
       tarih: tarihYaz(d.created_at),
       kaynak:
         d.kaynak === "pres"
-          ? "Presin kendi parçası"
+          ? "Ekipman parçası (onarım talebi)"
           : d.sevkiyat_id && harita.get(d.sevkiyat_id)
             ? belgeNo(d.sevkiyat_id, harita.get(d.sevkiyat_id)!.created_at)
-            : "Sevkiyat",
+            : "Geçici tahsis iadesi",
       parca: `${d.parca}${d.ring_capi ? ` (Ø${d.ring_capi})` : ""}`,
       grup: d.olcu_grubu ?? "",
       adet: d.adet,
@@ -327,7 +327,7 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
       neden: d.olasi_neden ?? "",
       hikaye: d.hikaye ?? "",
       kok: d.kok_neden ?? "",
-      karar: d.karar === "tamir" ? "Tamir" : d.karar === "hurda" ? "Hurda" : "",
+      karar: d.karar === "tamir" ? "Onarım" : d.karar === "hurda" ? "Hurda" : "",
       degerlendiren: d.degerlendiren ?? "",
       tamir: d.tamir_durumu ? TAMIR_DURUM_ETIKET[d.tamir_durumu] : "",
       foto: d.fotolar?.length ?? 0,
@@ -336,19 +336,19 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
 
   // 5) Bozulma analizi (Pareto + ömür)
   const hasarlar = v.donusler.filter((d) => d.durum !== "saglam");
-  const analiz = kitap.addWorksheet("Bozulma Analizi");
+  const analiz = kitap.addWorksheet("Uygunsuzluk Analizi");
   [34, 9, 9, 10, 13, 18, 18].forEach((w, i) => (analiz.getColumn(i + 1).width = w));
-  const a1 = analiz.addRow(["Bozulma Analizi — bozuk ve hurda kayıtları"]);
+  const a1 = analiz.addRow(["Uygunsuzluk Analizi (Pareto) — uygunsuz ve hurda kayıtları"]);
   a1.font = { bold: true, size: 14, color: { argb: "FF081849" } };
   analiz.addRow([
     `Dönem: ${donemEtiketi} • ${hasarlar.length} kayıt, ${hasarlar.reduce((x, d) => x + d.adet, 0)} adet. ` +
-      "Ort. vuruş: girilen vuruş/parça sayılarının ortalaması; Ort. kullanım: sevkiyattan dönüşe kadar geçen gün (kalıp ömrü).",
+      "Ort. çevrim: bildirilen çevrim (vuruş) sayılarının ortalaması; Ort. kullanım süresi: sevkten iadeye kadar geçen gün (takım ömrü göstergesi).",
   ]);
-  grupTablosu(analiz, "Arıza türüne göre (Ne oldu?)", grupla(hasarlar, (d) => d.ariza_turu, harita), "Arıza türü");
-  grupTablosu(analiz, "Nedene göre (Prototip kök nedeni; yoksa getirenin tahmini)", grupla(hasarlar, (d) => d.kok_neden ?? d.olasi_neden, harita), "Neden");
-  grupTablosu(analiz, "Getirenin olası nedenine göre", grupla(hasarlar, (d) => d.olasi_neden, harita), "Olası neden");
-  grupTablosu(analiz, "Süreç aşamasına göre (Nerede oldu?)", grupla(hasarlar, (d) => d.surec_asamasi, harita), "Süreç aşaması");
-  grupTablosu(analiz, "Makine / prese göre", grupla(hasarlar, (d) => d.makine, harita), "Makine");
+  grupTablosu(analiz, "Hata türüne göre (hata modu)", grupla(hasarlar, (d) => d.ariza_turu, harita), "Hata türü");
+  grupTablosu(analiz, "Kök nedene göre (Prototip analizi; yoksa ön değerlendirme)", grupla(hasarlar, (d) => d.kok_neden ?? d.olasi_neden, harita), "Kök neden");
+  grupTablosu(analiz, "Ön değerlendirmeye göre (bildirenin olası kök nedeni)", grupla(hasarlar, (d) => d.olasi_neden, harita), "Olası kök neden");
+  grupTablosu(analiz, "Proses adımına göre", grupla(hasarlar, (d) => d.surec_asamasi, harita), "Proses adımı");
+  grupTablosu(analiz, "Ekipmana göre", grupla(hasarlar, (d) => d.makine, harita), "Ekipman");
   grupTablosu(analiz, "Parçaya göre", grupla(hasarlar, (d) => `${d.parca}${d.olcu_grubu ? ` — ${d.olcu_grubu}` : ""}`, harita), "Parça");
   grupTablosu(
     analiz,
@@ -360,7 +360,7 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
   // 6) Tamir takibi (şu an açık olanlar, dönem dışı dahil)
   sayfaEkle(
     kitap,
-    "Tamir Takibi",
+    "Onarım Takibi",
     [
       { header: "Kayıt No", key: "no", width: 16 },
       { header: "Geliş Tarihi", key: "tarih", width: 17 },
@@ -368,8 +368,8 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
       { header: "Parça", key: "parca", width: 28 },
       { header: "Adet", key: "adet", width: 7 },
       { header: "Kaynak", key: "kaynak", width: 18 },
-      { header: "Arıza türü", key: "ariza", width: 20 },
-      { header: "Tamir Durumu", key: "durum", width: 16 },
+      { header: "Hata Türü", key: "ariza", width: 20 },
+      { header: "Onarım Durumu", key: "durum", width: 18 },
       { header: "Son Güncelleyen", key: "guncelleyen", width: 18 },
       { header: "Not", key: "not", width: 40 },
     ],
@@ -379,7 +379,7 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
       gun: Math.round((Date.now() - Date.parse(d.created_at)) / GUN_MS),
       parca: `${d.parca}${d.ring_capi ? ` (Ø${d.ring_capi})` : ""}`,
       adet: d.adet,
-      kaynak: d.kaynak === "pres" ? "Presin kendi parçası" : "Ödünç malzeme",
+      kaynak: d.kaynak === "pres" ? "Ekipman parçası" : "Geçici tahsis iadesi",
       ariza: d.ariza_turu ?? "",
       durum: d.tamir_durumu ? TAMIR_DURUM_ETIKET[d.tamir_durumu] : "",
       guncelleyen: d.tamir_guncelleyen ?? "",
@@ -390,6 +390,6 @@ export async function raporExcelIndir(v: RaporVerisi, bas: string, son: string, 
   const tampon = await kitap.xlsx.writeBuffer();
   dosyaIndir(
     new Blob([tampon], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
-    `Sinerji_Dis_Sevkiyat_Raporu_${bas}_${son}.xlsx`,
+    `Sinerji_Dis_Sevkiyat_Uygunsuzluk_Raporu_${bas}_${son}.xlsx`,
   );
 }

@@ -46,9 +46,9 @@ export function hareketMetni(h: DepoHareket): string {
     case "cap":
       return `${on}Ring çapı: ${capYaz(h.eski_deger)} → ${capYaz(h.yeni_deger)}`;
     case "bozuk":
-      return `${on}Bozuk dönüş +${h.miktar} (bozuk stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
+      return `${on}Uygunsuz iade +${h.miktar} (uygunsuz stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
     case "tamir":
-      return `${on}Tamir edildi +${h.miktar} (stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
+      return `${on}Onarıldı +${h.miktar} (stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
     case "hurda":
       return `${on}Hurda −${h.miktar}${h.eski_deger !== null ? ` (${bos(h.eski_deger)} → ${bos(h.yeni_deger)})` : ""}`;
   }

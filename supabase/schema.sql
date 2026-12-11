@@ -818,7 +818,7 @@ begin
     raise exception 'Geçerli bir adet girin.';
   end if;
   if p_sozlesme_surumu is null or btrim(p_sozlesme_surumu) = '' then
-    raise exception 'Teslim şartları onaylanmadan kayıt oluşturulamaz.';
+    raise exception 'Zimmet ve kullanım şartları onaylanmadan kayıt oluşturulamaz.';
   end if;
   select * into k from public.depo_kalemler where id = p_kalem_id for update;
   if not found then
@@ -839,7 +839,7 @@ begin
     update public.depo_kalemler set stok = k.stok - p_adet, updated_at = now() where id = k.id;
     perform public.sevkiyat_depo_hareketi(
       k, 'cikis', p_adet, k.stok, k.stok - p_adet, p_teslim_eden,
-      'Dış sevkiyat ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' → ' || btrim(p_teslim_alan) || ' (Sıcak Dövme)');
+      'Zimmetli sevk ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' → ' || btrim(p_teslim_alan) || ' (Sıcak Dövme)');
     update public.sevkiyatlar set stok_dusuldu = true where id = s.id returning * into s;
   end if;
   return s;
@@ -893,7 +893,7 @@ begin
   end if;
   if to_regclass('public.sevkiyat_donusleri') is not null
      and exists (select 1 from public.sevkiyat_donusleri d where d.sevkiyat_id = p_id) then
-    raise exception 'Bu sevkiyatın dönüş kaydı var; silinemez.';
+    raise exception 'Bu sevk kaydına bağlı iade kaydı var; silinemez.';
   end if;
 
   -- Çıkışta düşülen stoğu geri ekle
@@ -904,7 +904,7 @@ begin
       perform public.sevkiyat_depo_hareketi(
         k, 'giris', s.adet, k.stok, k.stok + s.adet,
         coalesce(nullif(btrim(coalesce(p_personel, '')), ''), 'Sistem'),
-        'Dış sevkiyat ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' silindi, stok geri eklendi');
+        'Sevk kaydı ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' silindi, stok geri alındı');
     end if;
   end if;
 
@@ -1021,7 +1021,7 @@ create table if not exists public.sevkiyat_donusleri (
   check (kaynak = 'pres' or sevkiyat_id is not null)
 );
 
-comment on table public.sevkiyat_donusleri is 'Dış sevkiyat dönüşleri ve bozuk parça (hasar) kayıtları, tamir takibi.';
+comment on table public.sevkiyat_donusleri is 'Dış sevkiyat iadeleri ve uygunsuzluk kayıtları, onarım takibi.';
 
 create index if not exists sevkiyat_donusleri_tarih_idx on public.sevkiyat_donusleri (created_at desc, id desc);
 create index if not exists sevkiyat_donusleri_sevkiyat_idx on public.sevkiyat_donusleri (sevkiyat_id);
@@ -1104,7 +1104,7 @@ begin
   if p_kaynak not in ('sevkiyat', 'pres') then raise exception 'Geçersiz kaynak.'; end if;
   if p_durum not in ('saglam', 'bozuk', 'hurda') then raise exception 'Geçersiz durum.'; end if;
   if p_getiren is null or char_length(btrim(p_getiren)) not between 2 and 80 then
-    raise exception 'Parçayı getiren Sıcak Dövme çalışanının adını girin.';
+    raise exception 'Bildiren Sıcak Dövme çalışanının adını girin.';
   end if;
   if p_teslim_alan is null or char_length(btrim(p_teslim_alan)) not between 2 and 80 then
     raise exception 'Teslim alan Prototip personelini seçin.';
@@ -1120,20 +1120,20 @@ begin
 
   if p_durum in ('bozuk', 'hurda') then
     if p_ariza_turu is null or btrim(p_ariza_turu) = '' then
-      raise exception 'Arıza türünü yazın (ne oldu?).';
+      raise exception 'Hata türünü (hata modu) girin.';
     end if;
     if p_hikaye is null or char_length(btrim(p_hikaye)) < 10 then
-      raise exception 'Bozulma hikâyesini birkaç cümleyle yazın.';
+      raise exception 'Uygunsuzluk tanımını en az bir cümleyle yazın.';
     end if;
     if coalesce(array_length(v_temiz, 1), 0) = 0 then
-      raise exception 'Bozuk parçanın en az bir fotoğrafını ekleyin.';
+      raise exception 'Uygunsuz ürün için en az bir kanıt fotoğrafı ekleyin.';
     end if;
   end if;
 
   if p_kaynak = 'pres' then
-    if p_durum = 'saglam' then raise exception 'Presin kendi parçası için sağlam dönüş kaydı açılamaz.'; end if;
+    if p_durum = 'saglam' then raise exception 'Ekipman parçası onarım talebi için uygun iade kaydı açılamaz.'; end if;
     if p_parca is null or char_length(btrim(p_parca)) not between 2 and 120 then
-      raise exception 'Parçanın adını / kodunu yazın.';
+      raise exception 'Parça tanımını / kodunu girin.';
     end if;
   else
     select * into s from public.sevkiyatlar where id = p_sevkiyat_id for update;
@@ -1141,7 +1141,7 @@ begin
     select s.adet - coalesce(sum(x.adet), 0) into v_kalan
       from public.sevkiyat_donusleri x where x.sevkiyat_id = s.id;
     if p_adet > v_kalan then
-      raise exception 'Bu sevkiyattan dışarıda kalan adet %; daha fazlası dönüş olarak girilemez.', v_kalan;
+      raise exception 'Bu sevk kaydından zimmette kalan adet %; daha fazlası iade olarak girilemez.', v_kalan;
     end if;
     v_belge := public.sevkiyat_belge_no(s.id, s.created_at);
 
@@ -1155,22 +1155,22 @@ begin
           update public.depo_kalemler set stok = k.stok - p_adet, updated_at = now() where id = k.id;
           perform public.sevkiyat_depo_hareketi(k, case when p_durum = 'hurda' then 'hurda' else 'cikis' end,
             p_adet, k.stok, k.stok - p_adet, p_teslim_alan,
-            v_belge || ' ' || case when p_durum = 'hurda' then 'hurda dönüşü' else 'bozuk dönüşü' end ||
-            ': sağlam stoktan düşüldü');
+            v_belge || ' ' || case when p_durum = 'hurda' then 'hurda iadesi' else 'uygunsuz iade' end ||
+            ': kullanılabilir stoktan düşüldü');
           k.stok := k.stok - p_adet;
         end if;
 
         if p_durum = 'saglam' and s.stok_dusuldu and k.stok is not null then
           update public.depo_kalemler set stok = k.stok + p_adet, updated_at = now() where id = k.id;
           perform public.sevkiyat_depo_hareketi(k, 'giris', p_adet, k.stok, k.stok + p_adet, p_teslim_alan,
-            v_belge || ' sağlam dönüş (' || btrim(p_getiren) || ')');
+            v_belge || ' uygun iade (' || btrim(p_getiren) || ')');
         elsif p_durum = 'bozuk' then
           update public.depo_kalemler set bozuk_stok = k.bozuk_stok + p_adet, updated_at = now() where id = k.id;
           perform public.sevkiyat_depo_hareketi(k, 'bozuk', p_adet, k.bozuk_stok, k.bozuk_stok + p_adet, p_teslim_alan,
-            v_belge || ' bozuk dönüş: ' || btrim(p_ariza_turu) || ' (' || btrim(p_getiren) || ')');
+            v_belge || ' uygunsuz iade: ' || btrim(p_ariza_turu) || ' (' || btrim(p_getiren) || ')');
         elsif p_durum = 'hurda' and s.stok_dusuldu then
           perform public.sevkiyat_depo_hareketi(k, 'hurda', p_adet, null, null, p_teslim_alan,
-            v_belge || ' hurda dönüş: ' || btrim(p_ariza_turu) || ' (stoktan çıkışta düşülmüştü)');
+            v_belge || ' hurda iadesi: ' || btrim(p_ariza_turu) || ' (stoktan sevkte düşülmüştü)');
         end if;
       end if;
     end if;
@@ -1222,7 +1222,7 @@ begin
     (d.tamir_durumu = 'tamirde' and p_durum in ('tamir_edildi', 'hurda')) or
     (d.tamir_durumu = 'tamir_edildi' and p_durum = 'teslim_edildi' and d.kaynak = 'pres')
   ) then
-    raise exception 'Bu kayıt için geçersiz tamir adımı.';
+    raise exception 'Bu kayıt için geçersiz onarım adımı.';
   end if;
 
   -- Depodaki bozuk stoğun güncellenmesi (yalnızca depodan ödünç verilen parçalar)
@@ -1238,12 +1238,12 @@ begin
         where id = k.id;
         perform public.sevkiyat_depo_hareketi(k, 'tamir', d.adet, k.stok,
           case when k.stok is null then null else k.stok + d.adet end, p_personel,
-          coalesce(v_belge, '') || ' tamir edildi, bozuk stoktan sağlam stoğa');
+          coalesce(v_belge, '') || ' onarıldı, uygunsuz stoktan kullanılabilir stoğa');
       else
         update public.depo_kalemler set bozuk_stok = greatest(k.bozuk_stok - d.adet, 0), updated_at = now()
         where id = k.id;
         perform public.sevkiyat_depo_hareketi(k, 'hurda', d.adet, k.bozuk_stok, greatest(k.bozuk_stok - d.adet, 0),
-          p_personel, coalesce(v_belge, '') || ' hurdaya ayrıldı (bozuk stoktan kalıcı düşüldü)');
+          p_personel, coalesce(v_belge, '') || ' hurdaya ayrıldı (uygunsuz stoktan kalıcı düşüldü)');
       end if;
     end if;
   end if;
@@ -1277,13 +1277,13 @@ declare
   d public.sevkiyat_donusleri;
 begin
   if p_personel is null or char_length(btrim(p_personel)) not between 2 and 80 then
-    raise exception 'Değerlendiren Prototip personelini seçin.';
+    raise exception 'Kök neden analizini yapan Prototip personelini seçin.';
   end if;
   if p_kok_neden is null or btrim(p_kok_neden) = '' then raise exception 'Kök nedeni yazın.'; end if;
-  if p_karar not in ('tamir', 'hurda') then raise exception 'Karar seçin: tamir veya hurda.'; end if;
+  if p_karar not in ('tamir', 'hurda') then raise exception 'Uygunsuz ürün kararını seçin: onarım veya hurda.'; end if;
   select * into d from public.sevkiyat_donusleri where id = p_id for update;
   if not found then raise exception 'Kayıt bulunamadı.'; end if;
-  if d.durum = 'saglam' then raise exception 'Sağlam dönüş için değerlendirme gerekmez.'; end if;
+  if d.durum = 'saglam' then raise exception 'Uygun iade için kök neden analizi gerekmez.'; end if;
 
   update public.sevkiyat_donusleri
   set kok_neden = btrim(p_kok_neden), karar = p_karar,

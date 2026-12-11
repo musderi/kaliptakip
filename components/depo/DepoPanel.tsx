@@ -345,7 +345,7 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
         <OzetKart baslik="Minimum altı" deger={ozet.kritik} yukleniyor={yukleniyor} kritik={ozet.kritik > 0} />
         <OzetKart baslik="Sayım bekleyen" deger={ozet.sayim} yukleniyor={yukleniyor} />
         {ozet.bozuk > 0 && (
-          <OzetKart baslik="Bozuk / tamirde" deger={ozet.bozuk} yukleniyor={yukleniyor} />
+          <OzetKart baslik="Uygunsuz / onarımda" deger={ozet.bozuk} yukleniyor={yukleniyor} />
         )}
       </section>
 

@@ -147,8 +147,8 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
   const eksikler: string[] = [];
   if (!secili) eksikler.push("malzeme seçin");
   if (adetSayi <= 0) eksikler.push("adet girin");
-  if (!foto) eksikler.push("etiket fotoğrafını ekleyin");
-  if (!sozlesmeOnay) eksikler.push("teslim şartlarını onaylayın");
+  if (!foto) eksikler.push("izlenebilirlik etiketi fotoğrafını ekleyin");
+  if (!sozlesmeOnay) eksikler.push("zimmet ve kullanım şartlarını onaylayın");
 
   async function fotoSec(e: ChangeEvent<HTMLInputElement>) {
     const dosya = e.target.files?.[0];
@@ -200,9 +200,9 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     try {
       const { tutanakPdfIndir } = await import("@/lib/sevkiyat/pdf");
       await tutanakPdfIndir(kayit, await blobDataUrl(foto.blob), foto.genislik, foto.yukseklik);
-      bildir("basari", `${belgeNo(kayit.id, kayit.created_at)} kaydedildi, tutanak PDF'i indirildi.`);
+      bildir("basari", `${belgeNo(kayit.id, kayit.created_at)} kaydedildi, zimmet tutanağı (PDF) indirildi.`);
     } catch {
-      bildir("hata", "Sevkiyat kaydedildi ancak PDF oluşturulamadı. Geçmişten tekrar indirebilirsiniz.");
+      bildir("hata", "Sevk kaydı oluşturuldu ancak PDF üretilemedi. Sevk kayıtlarından tekrar indirebilirsiniz.");
     }
     formuSifirla();
     setSayfa(1);
@@ -248,8 +248,8 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     setSatirlar((l) => l.filter((x) => x.id !== silinen.id));
     setSilinen(null);
     setSurum((n) => n + 1);
-    if (fotoSilindi) bildir("basari", `${no} ve etiket fotoğrafı silindi.`);
-    else bildir("bilgi", `${no} silindi. Etiket fotoğrafı depodan kaldırılamadı.`);
+    if (fotoSilindi) bildir("basari", `${no} ve izlenebilirlik etiketi fotoğrafı silindi.`);
+    else bildir("bilgi", `${no} silindi. Etiket fotoğrafı depolamadan kaldırılamadı.`);
   }
 
   function sayfayaGit(s: number) {
@@ -296,9 +296,9 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
       <nav className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-cizgi bg-kart p-1" aria-label="Dış sevkiyat bölümleri">
         {(
           [
-            ["teslim", "📤 Teslim", "Prototip → Sıcak Dövme"],
-            ["donus", "📥 Dönüş / Bozuk", "Sıcak Dövme → Prototip"],
-            ["rapor", "📊 Raporlar", "Excel ve analiz"],
+            ["teslim", "📤 Sevk (Zimmet)", "Prototip → Sıcak Dövme"],
+            ["donus", "📥 İade / Uygunsuzluk", "Sıcak Dövme → Prototip"],
+            ["rapor", "📊 Raporlar", "Göstergeler ve analiz"],
           ] as const
         ).map(([k, e, alt]) => (
           <button
@@ -332,10 +332,10 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
       <div className={`mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start ${sekme === "teslim" ? "" : "hidden"}`}>
         {/* ---- Yeni sevkiyat ---- */}
         <section className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
-          <h2 className="text-xl font-extrabold text-white">Yeni Sevkiyat Talebi</h2>
+          <h2 className="text-xl font-extrabold text-white">Yeni Sevk Kaydı (Zimmet Çıkışı)</h2>
           <p className="mt-1 text-sm text-soluk">
-            Malzemeyi seçin, adedi yazın, Prototip biriminin yapıştırdığı etiketin fotoğrafını ekleyin ve teslim
-            şartlarını onaylayın.
+            Malzemeyi ve adedi seçin, Prototip biriminin iliştirdiği izlenebilirlik etiketinin fotoğrafını ekleyin ve
+            zimmet ve kullanım şartlarını onaylayın.
           </p>
           {katalogHata && (
             <p className="mt-3 rounded-lg border border-hata/60 bg-hata/10 px-3 py-2 text-sm text-hata">{katalogHata}</p>
@@ -444,15 +444,15 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
             </div>
             {secili && secili.stok !== null && adetSayi > secili.stok && (
               <p className="mt-2 text-sm text-uyari">
-                Depoda kayıtlı stok ({secili.stok}) istenen adetten az. Yine de kaydedilebilir.
+                Kayıtlı stok ({secili.stok}) talep edilen adetten az. Kayıt yapılabilir; stoktan düşüm yapılmaz.
               </p>
             )}
           </Adim>
 
-          <Adim no={3} baslik="Etiket fotoğrafı" tamam={!!foto} hata={denendi && !foto}>
+          <Adim no={3} baslik="İzlenebilirlik etiketi" tamam={!!foto} hata={denendi && !foto}>
             <p className="mb-3 text-sm text-soluk">
-              Prototip birimi malzemeye etiketi yapıştırdıktan sonra etiketin net göründüğü bir fotoğraf çekin. Fotoğraf
-              yüklenmeden önce otomatik olarak küçültülür.
+              Prototip birimi malzemeye izlenebilirlik etiketini iliştirdikten sonra etiketin okunaklı göründüğü bir
+              fotoğraf çekin. Fotoğraf yüklenmeden önce otomatik olarak sıkıştırılır.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -480,7 +480,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={foto.url}
-                  alt="Etiket fotoğrafı önizleme"
+                  alt="İzlenebilirlik etiketi fotoğrafı önizleme"
                   className="max-h-48 max-w-[55%] rounded-lg border border-cizgi object-contain"
                 />
                 <div className="min-w-0 text-xs text-soluk">
@@ -504,7 +504,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
             )}
           </Adim>
 
-          <Adim no={4} baslik="Teslim şartları" tamam={sozlesmeOnay} hata={denendi && !sozlesmeOnay} son>
+          <Adim no={4} baslik="Zimmet ve kullanım şartları" tamam={sozlesmeOnay} hata={denendi && !sozlesmeOnay} son>
             {sozlesmeOnay ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-basari/50 bg-basari/10 px-3 py-2.5 text-sm">
                 <span className="font-semibold text-basari">✓ Okudum, onaylıyorum — {ad}</span>
@@ -518,7 +518,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                 onClick={() => (ad ? setSozlesmeAcik(true) : setKimlikAcik(true))}
                 className="w-full rounded-xl border border-dashed border-vurgu/70 bg-vurgu/10 px-3 py-3 text-sm font-bold text-vurgu-acik transition hover:bg-vurgu/20"
               >
-                Teslim şartlarını oku ve onayla
+                Zimmet ve kullanım şartlarını oku ve onayla
               </button>
             )}
           </Adim>
@@ -533,17 +533,17 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                 : "border border-cizgi bg-zemin text-soluk"
             }`}
           >
-            {kaydediliyor ? "Kaydediliyor, PDF hazırlanıyor…" : "📄 PDF'e dönüştür ve kaydet"}
+            {kaydediliyor ? "Kaydediliyor, PDF hazırlanıyor…" : "📄 Kaydet ve zimmet tutanağını oluştur (PDF)"}
           </button>
           {eksikler.length > 0 && (
-            <p className="mt-2 text-center text-xs text-soluk">Kalan adımlar: {eksikler.join(" • ")}</p>
+            <p className="mt-2 text-center text-xs text-soluk">Eksik adımlar: {eksikler.join(" • ")}</p>
           )}
         </section>
 
         {/* ---- Geçmiş ---- */}
         <section ref={gecmisRef} className="scroll-mt-4 rounded-2xl border border-cizgi bg-kart">
           <div className="flex items-center justify-between gap-2 border-b border-cizgi px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">Geçmiş Sevkiyatlar</h3>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-soluk">Sevk Kayıtları</h3>
             <span className="text-xs text-soluk">{toplam} kayıt</span>
           </div>
           {gecmisHata && (
@@ -564,11 +564,11 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                     target="_blank"
                     rel="noreferrer"
                     className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-cizgi bg-zemin"
-                    title="Etiket fotoğrafını aç"
+                    title="İzlenebilirlik etiketi fotoğrafını aç"
                   >
                     {fotoUrl[s.foto_yolu] ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={fotoUrl[s.foto_yolu]} alt={`${s.parca} etiket fotoğrafı`} className="h-full w-full object-cover" loading="lazy" />
+                      <img src={fotoUrl[s.foto_yolu]} alt={`${s.parca} izlenebilirlik etiketi fotoğrafı`} className="h-full w-full object-cover" loading="lazy" />
                     ) : (
                       <span className="text-xs text-soluk">foto</span>
                     )}
@@ -602,7 +602,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                         disabled={pdfMesgul === s.id}
                         className="rounded-lg border border-cizgi bg-zemin px-3 py-1.5 text-xs font-bold text-metin transition hover:border-vurgu hover:text-white disabled:opacity-60"
                       >
-                        {pdfMesgul === s.id ? "Hazırlanıyor…" : "📄 Tutanak PDF"}
+                        {pdfMesgul === s.id ? "Hazırlanıyor…" : "📄 Zimmet tutanağı"}
                       </button>
                       {(s.disarida ?? s.adet) > 0 && s.disarida !== undefined && (
                         <button
@@ -614,7 +614,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                           }}
                           className="rounded-lg border border-mor/70 bg-mor/20 px-3 py-1.5 text-xs font-bold text-krem transition hover:bg-mor/35"
                         >
-                          📥 Dönüş kaydet
+                          📥 İade kaydı
                         </button>
                       )}
                       {s.prototip_onay ? (
@@ -768,8 +768,8 @@ function DonusDurumRozeti({ s }: { s: SevkiyatListe }) {
   if (s.disarida === undefined) return null;
   const donen = s.adet - s.disarida;
   const parcalar = [
-    s.iade_saglam ? `${s.iade_saglam} sağlam` : null,
-    s.iade_bozuk ? `${s.iade_bozuk} bozuk` : null,
+    s.iade_saglam ? `${s.iade_saglam} uygun` : null,
+    s.iade_bozuk ? `${s.iade_bozuk} uygunsuz` : null,
     s.iade_hurda ? `${s.iade_hurda} hurda` : null,
   ].filter(Boolean);
   const renk =
@@ -780,7 +780,7 @@ function DonusDurumRozeti({ s }: { s: SevkiyatListe }) {
         : "border-mor/60 bg-mor/20 text-krem";
   return (
     <p className={`mt-1.5 inline-block rounded-lg border px-2 py-1 text-xs font-bold ${renk}`}>
-      {s.disarida === 0 ? "Tamamı döndü" : donen > 0 ? `Kısmen döndü • dışarıda ${s.disarida}` : `Dışarıda: ${s.disarida} adet`}
+      {s.disarida === 0 ? "İade tamamlandı" : donen > 0 ? `Kısmi iade • zimmette ${s.disarida}` : `Zimmette: ${s.disarida} adet`}
       {parcalar.length > 0 && <span className="font-medium"> ({parcalar.join(", ")})</span>}
     </p>
   );
