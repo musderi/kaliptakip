@@ -60,7 +60,17 @@ export default function DepoKalemSatiri({ kalem, mesgul, ringSutunu, onDegerAyar
     >
       {/* Parça + durum */}
       <div className="flex min-w-0 items-start justify-between gap-2 md:block">
-        <p className="break-words font-semibold text-metin">{kalem.parca}</p>
+        <p className="break-words font-semibold text-metin">
+          {kalem.parca}
+          {(kalem.bozuk_stok ?? 0) > 0 && (
+            <span
+              className="ml-2 inline-block rounded-full border border-uyari/60 bg-uyari/15 px-2 py-0.5 align-middle text-[11px] font-bold text-uyari"
+              title="Dış sevkiyattan bozuk dönen, tamir bekleyen adet (kullanılabilir stoğa dahil değil)"
+            >
+              🔧 {kalem.bozuk_stok} bozuk / tamirde
+            </span>
+          )}
+        </p>
         <span
           className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold md:hidden ${DURUM_RENK[durum]}`}
         >

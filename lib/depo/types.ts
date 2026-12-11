@@ -12,10 +12,12 @@ export interface DepoKalem {
   ring_mi?: boolean;
   /** Ring çapı (mm), Ø80–180; seçilmemişse null */
   ring_capi?: number | null;
+  /** Dış sevkiyattan bozuk dönen, tamir bekleyen adet (kullanılabilir stoğa dahil değil) */
+  bozuk_stok?: number;
   updated_at: string;
 }
 
-export type HareketIslem = "giris" | "cikis" | "stok" | "min" | "ad" | "cap";
+export type HareketIslem = "giris" | "cikis" | "stok" | "min" | "ad" | "cap" | "bozuk" | "tamir" | "hurda";
 
 export interface DepoHareket {
   id: number;
@@ -25,7 +27,7 @@ export interface DepoHareket {
   kategori: string;
   parca: string;
   islem: HareketIslem;
-  kaynak: "panel" | "excel";
+  kaynak: "panel" | "excel" | "sevkiyat";
   miktar: number | null;
   eski_deger: string | null;
   yeni_deger: string | null;

@@ -64,11 +64,11 @@ export function SevkiyatKimlikModal({
       <form onSubmit={gonder}>
         <p className="text-xs font-semibold uppercase tracking-wider text-vurgu-acik">Kalıp Dış Sevkiyat</p>
         <h2 id="sv-kimlik" className="mt-0.5 text-xl font-extrabold text-white">
-          Teslim eden ve teslim alan
+          Prototip ve Sıcak Dövme yetkilisi
         </h2>
         <p className="mt-1 text-sm text-soluk">
-          Malzemeyi veren Prototip personelini ve teslim alan {TESLIM_ALAN_BIRIM} çalışanını girin. Tutanak ve geçmiş bu
-          adlarla oluşturulur.
+          İşlemi yapan Prototip personelini ve {TESLIM_ALAN_BIRIM} çalışanını girin. Teslimde Prototip teslim eden,
+          dönüşte teslim alan olur; tutanak, dönüş kayıtları ve geçmiş bu adlarla oluşturulur.
         </p>
 
         {/* Teslim eden */}
@@ -78,7 +78,7 @@ export function SevkiyatKimlikModal({
           }`}
         >
           <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-krem">1 · Teslim eden</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-krem">1 · Prototip personeli</span>
             <span className="rounded-md bg-lapis px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_EDEN_BIRIM}</span>
           </div>
           <PersonelSecici deger={eden} onDegis={setEden} vurgula={denendi && !edenTamam} etiket="Prototip personeli" />
@@ -95,7 +95,7 @@ export function SevkiyatKimlikModal({
         >
           <div className="mb-2 flex items-center justify-between gap-2">
             <label htmlFor="sv-ad" className="text-xs font-bold uppercase tracking-wider text-krem">
-              2 · Teslim alan
+              2 · Sıcak Dövme çalışanı
             </label>
             <span className="rounded-md bg-mor/50 px-2 py-0.5 text-xs font-bold text-krem">Birim: {TESLIM_ALAN_BIRIM}</span>
           </div>

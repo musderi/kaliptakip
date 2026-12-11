@@ -28,3 +28,24 @@ export function belgeNo(id: number, tarih: string): string {
   const yil = new Intl.DateTimeFormat("tr-TR", { year: "numeric", timeZone: "Europe/Istanbul" }).format(new Date(tarih));
   return `SVK-${yil}-${String(id).padStart(5, "0")}`;
 }
+
+export function donusNo(id: number, tarih: string): string {
+  const yil = new Intl.DateTimeFormat("tr-TR", { year: "numeric", timeZone: "Europe/Istanbul" }).format(new Date(tarih));
+  return `DÖN-${yil}-${String(id).padStart(5, "0")}`;
+}
+
+export const DONUS_DURUM_ETIKET = { saglam: "Sağlam", bozuk: "Bozuk", hurda: "Hurda" } as const;
+
+export const TAMIR_DURUM_ETIKET = {
+  beklemede: "Tamir bekliyor",
+  tamirde: "Tamirde",
+  tamir_edildi: "Tamir edildi",
+  hurda: "Hurda",
+  teslim_edildi: "Prese teslim edildi",
+} as const;
+
+/** "Nerede oldu?" için başlangıç önerileri (yazılanlar da öneriye eklenir) */
+export const SUREC_ONERILERI = ["Pres sırasında", "Kalıp bağlama", "Kalıp söküm", "Taşıma", "Isıl işlem", "Depolama"];
+
+/** Dönüş formunda en fazla fotoğraf */
+export const DONUS_MAKS_FOTO = 4;

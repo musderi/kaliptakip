@@ -10,13 +10,15 @@ import { tarihYaz } from "@/lib/format";
 import { DEPOLAMA } from "@/lib/sabitler";
 import { blobDataUrl, boyutYaz, fotoSikistir } from "@/lib/sevkiyat/foto";
 import { belgeNo, TESLIM_ALAN_BIRIM, TESLIM_EDEN_BIRIM } from "@/lib/sevkiyat/sabitler";
-import type { Sevkiyat, SevkiyatKimlik, SikistirilmisFoto } from "@/lib/sevkiyat/types";
-import { fotoBaglantilari, fotoIndir, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSayfasiGetir, sevkiyatSil } from "@/lib/sevkiyat/veri";
+import type { Sevkiyat, SevkiyatKimlik, SevkiyatListe, SikistirilmisFoto } from "@/lib/sevkiyat/types";
+import { fotoBaglantilari, fotoIndir, sevkiyatListeSayfasi, sevkiyatOlustur, sevkiyatOnayla, sevkiyatSil } from "@/lib/sevkiyat/veri";
 import { getSupabase } from "@/lib/supabase";
 import Bildirimler, { useBildirimler } from "../Bildirim";
 import { SAYFA_BOYUTU, Sayfalama } from "../depo/DepoGecmis";
 import { SEVKIYAT_ALT_BASLIK } from "../Marka";
 import UstBilgi from "../UstBilgi";
+import DonusSekmesi from "./DonusSekmesi";
+import RaporSekmesi from "./RaporSekmesi";
 import { PrototipOnayModal, SevkiyatKimlikModal, SilmeOnayModal, SozlesmeModal } from "./SevkiyatModallari";
 
 const secimSinifi =
@@ -51,13 +53,17 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
   const dosyaRef = useRef<HTMLInputElement>(null);
 
   // ---- Geçmiş ----
-  const [satirlar, setSatirlar] = useState<Sevkiyat[]>([]);
+  const [satirlar, setSatirlar] = useState<SevkiyatListe[]>([]);
   const [toplam, setToplam] = useState(0);
   const [sayfa, setSayfa] = useState(1);
   const [gecmisYukleniyor, setGecmisYukleniyor] = useState(true);
   const [gecmisHata, setGecmisHata] = useState<string | null>(null);
   const [fotoUrl, setFotoUrl] = useState<Record<string, string>>({});
   const [surum, setSurum] = useState(0);
+  // Sekmeler: teslim (çıkış) / dönüş ve bozuk parça / raporlar
+  const [sekme, setSekme] = useState<"teslim" | "donus" | "rapor">("teslim");
+  const [donusSecim, setDonusSecim] = useState<number | null>(null);
+  const donusSecimKullanildi = useCallback(() => setDonusSecim(null), []);
   const [onaylanan, setOnaylanan] = useState<Sevkiyat | null>(null);
   const [silinen, setSilinen] = useState<Sevkiyat | null>(null);
   const [pdfMesgul, setPdfMesgul] = useState<number | null>(null);
@@ -84,7 +90,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     const no = ++istekNo.current;
     setGecmisYukleniyor(true);
     try {
-      const sonuc = await sevkiyatSayfasiGetir(sayfa, SAYFA_BOYUTU);
+      const sonuc = await sevkiyatListeSayfasi(sayfa, SAYFA_BOYUTU);
       if (no !== istekNo.current) return;
       setSatirlar(sonuc.satirlar);
       setToplam(sonuc.toplam);
@@ -115,6 +121,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
     const kanal = sb
       ?.channel("sevkiyat-canli")
       .on("postgres_changes", { event: "*", schema: "public", table: "sevkiyatlar" }, tazele)
+      .on("postgres_changes", { event: "*", schema: "public", table: "sevkiyat_donusleri" }, tazele)
       .subscribe();
     const gorunur = () => document.visibilityState === "visible" && tazele();
     document.addEventListener("visibilitychange", gorunur);
@@ -236,7 +243,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
 
   async function sil() {
     if (!silinen) return;
-    const { fotoSilindi } = await sevkiyatSil(silinen.id);
+    const { fotoSilindi } = await sevkiyatSil(silinen.id, kimlik?.teslimEden);
     const no = belgeNo(silinen.id, silinen.created_at);
     setSatirlar((l) => l.filter((x) => x.id !== silinen.id));
     setSilinen(null);
@@ -265,14 +272,14 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
           <Taraf
             harf={kimlik?.teslimEden}
             renk="from-vurgu to-lapis"
-            baslik={`Teslim eden • ${TESLIM_EDEN_BIRIM}`}
+            baslik={TESLIM_EDEN_BIRIM}
             ad={kimlik?.teslimEden}
           />
-          <span aria-hidden className="text-2xl font-black text-soluk">→</span>
+          <span aria-hidden className="text-2xl font-black text-soluk">⇄</span>
           <Taraf
             harf={kimlik?.teslimAlan}
             renk="from-mor to-magenta"
-            baslik={`Teslim alan • ${TESLIM_ALAN_BIRIM}`}
+            baslik={TESLIM_ALAN_BIRIM}
             ad={kimlik?.teslimAlan}
           />
         </div>
@@ -285,7 +292,44 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
         </button>
       </section>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start">
+      {/* Sekmeler */}
+      <nav className="mt-4 grid grid-cols-3 gap-1 rounded-2xl border border-cizgi bg-kart p-1" aria-label="Dış sevkiyat bölümleri">
+        {(
+          [
+            ["teslim", "📤 Teslim", "Prototip → Sıcak Dövme"],
+            ["donus", "📥 Dönüş / Bozuk", "Sıcak Dövme → Prototip"],
+            ["rapor", "📊 Raporlar", "Excel ve analiz"],
+          ] as const
+        ).map(([k, e, alt]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setSekme(k)}
+            aria-current={sekme === k ? "page" : undefined}
+            className={`rounded-xl px-2 py-2.5 text-sm font-bold transition sm:text-base ${
+              sekme === k ? "bg-gradient-to-r from-vurgu to-lapis text-white shadow-lg shadow-vurgu/25" : "text-soluk hover:bg-kart-acik hover:text-white"
+            }`}
+          >
+            {e}
+            <span className={`hidden text-xs font-medium sm:block ${sekme === k ? "text-krem/80" : "text-soluk"}`}>{alt}</span>
+          </button>
+        ))}
+      </nav>
+
+      {sekme === "donus" && (
+        <DonusSekmesi
+          kimlik={kimlik}
+          onSecim={donusSecim}
+          onSecimKullanildi={donusSecimKullanildi}
+          surum={surum}
+          onDegisti={() => setSurum((n) => n + 1)}
+          onKimlikGerekli={() => setKimlikAcik(true)}
+          bildir={bildir}
+        />
+      )}
+      {sekme === "rapor" && <RaporSekmesi surum={surum} bildir={bildir} />}
+
+      <div className={`mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start ${sekme === "teslim" ? "" : "hidden"}`}>
         {/* ---- Yeni sevkiyat ---- */}
         <section className="rounded-2xl border border-cizgi bg-kart p-4 sm:p-5">
           <h2 className="text-xl font-extrabold text-white">Yeni Sevkiyat Talebi</h2>
@@ -550,6 +594,7 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                       <span className="text-soluk">({s.teslim_alan_birim})</span>
                     </p>
                     {s.aciklama && <p className="mt-0.5 break-words text-sm text-soluk">{s.aciklama}</p>}
+                    <DonusDurumRozeti s={s} />
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
@@ -559,6 +604,19 @@ export default function SevkiyatPanel({ onPanelDegistir }: { onPanelDegistir: ()
                       >
                         {pdfMesgul === s.id ? "Hazırlanıyor…" : "📄 Tutanak PDF"}
                       </button>
+                      {(s.disarida ?? s.adet) > 0 && s.disarida !== undefined && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDonusSecim(s.id);
+                            setSekme("donus");
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="rounded-lg border border-mor/70 bg-mor/20 px-3 py-1.5 text-xs font-bold text-krem transition hover:bg-mor/35"
+                        >
+                          📥 Dönüş kaydet
+                        </button>
+                      )}
                       {s.prototip_onay ? (
                         <span className="rounded-lg border border-basari/60 bg-basari/15 px-3 py-1.5 text-xs font-bold text-basari">
                           ✓ Prototip birimi tarafından onaylandı
@@ -703,5 +761,27 @@ function Taraf({ harf, renk, baslik, ad }: { harf?: string; renk: string; baslik
         <p className="truncate text-base font-bold text-white">{ad || "—"}</p>
       </div>
     </div>
+  );
+}
+
+function DonusDurumRozeti({ s }: { s: SevkiyatListe }) {
+  if (s.disarida === undefined) return null;
+  const donen = s.adet - s.disarida;
+  const parcalar = [
+    s.iade_saglam ? `${s.iade_saglam} sağlam` : null,
+    s.iade_bozuk ? `${s.iade_bozuk} bozuk` : null,
+    s.iade_hurda ? `${s.iade_hurda} hurda` : null,
+  ].filter(Boolean);
+  const renk =
+    s.disarida === 0
+      ? "border-basari/50 bg-basari/10 text-basari"
+      : donen > 0
+        ? "border-uyari/50 bg-uyari/10 text-uyari"
+        : "border-mor/60 bg-mor/20 text-krem";
+  return (
+    <p className={`mt-1.5 inline-block rounded-lg border px-2 py-1 text-xs font-bold ${renk}`}>
+      {s.disarida === 0 ? "Tamamı döndü" : donen > 0 ? `Kısmen döndü • dışarıda ${s.disarida}` : `Dışarıda: ${s.disarida} adet`}
+      {parcalar.length > 0 && <span className="font-medium"> ({parcalar.join(", ")})</span>}
+    </p>
   );
 }

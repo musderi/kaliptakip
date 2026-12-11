@@ -113,13 +113,15 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
     let toplam = 0;
     let kritik = 0;
     let sayim = 0;
+    let bozuk = 0;
     for (const k of kalemler) {
+      bozuk += k.bozuk_stok ?? 0;
       const d = kalemDurumu(k);
       toplam += k.stok ?? 0;
       if (d === "kritik") kritik++;
       if (d === "sayim") sayim++;
     }
-    return { toplam, kritik, sayim };
+    return { toplam, kritik, sayim, bozuk };
   }, [kalemler]);
 
   const grupKritik = useMemo(() => {
@@ -338,10 +340,13 @@ export default function DepoPanel({ onPanelDegistir }: { onPanelDegistir: () => 
       )}
 
       {/* Özet */}
-      <section className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+      <section className={`mt-4 grid gap-2 sm:gap-3 ${ozet.bozuk > 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
         <OzetKart baslik="Kayıtlı toplam stok" deger={ozet.toplam} yukleniyor={yukleniyor} />
         <OzetKart baslik="Minimum altı" deger={ozet.kritik} yukleniyor={yukleniyor} kritik={ozet.kritik > 0} />
         <OzetKart baslik="Sayım bekleyen" deger={ozet.sayim} yukleniyor={yukleniyor} />
+        {ozet.bozuk > 0 && (
+          <OzetKart baslik="Bozuk / tamirde" deger={ozet.bozuk} yukleniyor={yukleniyor} />
+        )}
       </section>
 
       {/* Ölçü grubu + kategori */}

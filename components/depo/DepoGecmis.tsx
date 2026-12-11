@@ -357,8 +357,9 @@ export default function DepoGecmis({ grup, kategori, kimlik, surum, onKimlikGere
 
 function islemRengi(h: DepoHareket): string {
   if (h.hatali) return "text-red-300 line-through decoration-red-400/70";
-  if (h.islem === "giris") return "text-basari";
-  if (h.islem === "cikis") return "text-uyari";
+  if (h.islem === "giris" || h.islem === "tamir") return "text-basari";
+  if (h.islem === "cikis" || h.islem === "bozuk") return "text-uyari";
+  if (h.islem === "hurda") return "text-red-300";
   return "text-vurgu-acik";
 }
 

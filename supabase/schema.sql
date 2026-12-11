@@ -303,6 +303,17 @@ on conflict (olcu_grubu, kategori, sira) do nothing;
 alter table public.depo_kalemler add column if not exists ring_mi boolean not null default false;
 alter table public.depo_kalemler add column if not exists ring_capi integer;
 
+-- Bozuk / tamir bekleyen adet (kullanılabilir stoğa dahil değildir)
+alter table public.depo_kalemler add column if not exists bozuk_stok integer not null default 0;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'depo_kalemler_bozuk_stok_check') then
+    alter table public.depo_kalemler
+      add constraint depo_kalemler_bozuk_stok_check check (bozuk_stok >= 0 and bozuk_stok <= 10000000);
+  end if;
+end;
+$$;
+
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'depo_kalemler_ring_capi_check') then
@@ -354,7 +365,13 @@ create table if not exists public.depo_hareketler (
 alter table public.depo_hareketler drop constraint if exists depo_hareketler_islem_check;
 alter table public.depo_hareketler
   add constraint depo_hareketler_islem_check
-  check (islem in ('giris', 'cikis', 'stok', 'min', 'ad', 'cap'));
+  check (islem in ('giris', 'cikis', 'stok', 'min', 'ad', 'cap', 'bozuk', 'tamir', 'hurda'));
+
+-- Hareket kaynağı: panel, excel veya dış sevkiyat (çıkış / dönüş / tamir)
+alter table public.depo_hareketler drop constraint if exists depo_hareketler_kaynak_check;
+alter table public.depo_hareketler
+  add constraint depo_hareketler_kaynak_check
+  check (kaynak in ('panel', 'excel', 'sevkiyat'));
 
 create index if not exists depo_hareketler_tarih_idx
   on public.depo_hareketler (created_at desc, id desc);
@@ -733,6 +750,40 @@ create index if not exists sevkiyatlar_tarih_idx on public.sevkiyatlar (created_
 -- Teslim eden Prototip personeli (girişte seçilir; eski kayıtlarda boş olabilir)
 alter table public.sevkiyatlar add column if not exists teslim_eden text;
 
+-- Çıkışta depo stoğundan düşüldü mü (bu özellikten önceki kayıtlarda false)
+alter table public.sevkiyatlar add column if not exists stok_dusuldu boolean not null default false;
+
+-- Sevkiyat belge numarası: SVK-YYYY-NNNNN
+create or replace function public.sevkiyat_belge_no(p_id bigint, p_tarih timestamptz)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select 'SVK-' || to_char(p_tarih at time zone 'Europe/Istanbul', 'YYYY') || '-' || lpad(p_id::text, 5, '0');
+$$;
+
+-- Dış sevkiyat kaynaklı depo hareketi yazar (yalnızca fonksiyonlar içinden)
+create or replace function public.sevkiyat_depo_hareketi(
+  k          public.depo_kalemler,
+  p_islem    text,
+  p_miktar   integer,
+  p_eski     integer,
+  p_yeni     integer,
+  p_personel text,
+  p_aciklama text
+)
+returns void
+language sql
+set search_path = ''
+as $$
+  insert into public.depo_hareketler
+    (kalem_id, olcu_grubu, kategori, parca, islem, kaynak, miktar, eski_deger, yeni_deger, personel, aciklama)
+  values
+    (k.id, k.olcu_grubu, k.kategori, k.parca, p_islem, 'sevkiyat', p_miktar, p_eski::text, p_yeni::text,
+     btrim(p_personel), left(p_aciklama, 500));
+$$;
+
 -- Eski imza (teslim eden parametresi olmayan) kaldırılır
 drop function if exists public.sevkiyat_olustur(bigint, integer, text, text, text, integer, integer, text);
 
@@ -769,7 +820,7 @@ begin
   if p_sozlesme_surumu is null or btrim(p_sozlesme_surumu) = '' then
     raise exception 'Teslim şartları onaylanmadan kayıt oluşturulamaz.';
   end if;
-  select * into k from public.depo_kalemler where id = p_kalem_id;
+  select * into k from public.depo_kalemler where id = p_kalem_id for update;
   if not found then
     raise exception 'Seçilen malzeme bulunamadı.';
   end if;
@@ -782,6 +833,15 @@ begin
      btrim(p_teslim_eden), btrim(p_teslim_alan), nullif(btrim(coalesce(p_aciklama, '')), ''),
      p_foto_yolu, p_foto_genislik, p_foto_yukseklik, btrim(p_sozlesme_surumu))
   returning * into s;
+
+  -- Depo stoğundan düş (stok sayılmamışsa ya da yetersizse düşülmez, kayıt yine oluşur)
+  if k.stok is not null and k.stok >= p_adet then
+    update public.depo_kalemler set stok = k.stok - p_adet, updated_at = now() where id = k.id;
+    perform public.sevkiyat_depo_hareketi(
+      k, 'cikis', p_adet, k.stok, k.stok - p_adet, p_teslim_eden,
+      'Dış sevkiyat ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' → ' || btrim(p_teslim_alan) || ' (Sıcak Dövme)');
+    update public.sevkiyatlar set stok_dusuldu = true where id = s.id returning * into s;
+  end if;
   return s;
 end;
 $$;
@@ -816,20 +876,40 @@ $$;
 
 -- Sevkiyat kaydını kalıcı olarak silme; silinen kaydın fotoğraf yolunu döndürür
 -- (fotoğraf, istemci tarafından Storage API ile ayrıca silinir)
-create or replace function public.sevkiyat_sil(p_id bigint)
+drop function if exists public.sevkiyat_sil(bigint);
+create or replace function public.sevkiyat_sil(p_id bigint, p_personel text default null)
 returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_yol text;
+  s public.sevkiyatlar;
+  k public.depo_kalemler;
 begin
-  delete from public.sevkiyatlar where id = p_id returning foto_yolu into v_yol;
+  select * into s from public.sevkiyatlar where id = p_id for update;
   if not found then
     raise exception 'Sevkiyat kaydı bulunamadı (daha önce silinmiş olabilir).';
   end if;
-  return v_yol;
+  if to_regclass('public.sevkiyat_donusleri') is not null
+     and exists (select 1 from public.sevkiyat_donusleri d where d.sevkiyat_id = p_id) then
+    raise exception 'Bu sevkiyatın dönüş kaydı var; silinemez.';
+  end if;
+
+  -- Çıkışta düşülen stoğu geri ekle
+  if s.stok_dusuldu and s.kalem_id is not null then
+    select * into k from public.depo_kalemler where id = s.kalem_id for update;
+    if found and k.stok is not null then
+      update public.depo_kalemler set stok = k.stok + s.adet, updated_at = now() where id = k.id;
+      perform public.sevkiyat_depo_hareketi(
+        k, 'giris', s.adet, k.stok, k.stok + s.adet,
+        coalesce(nullif(btrim(coalesce(p_personel, '')), ''), 'Sistem'),
+        'Dış sevkiyat ' || public.sevkiyat_belge_no(s.id, s.created_at) || ' silindi, stok geri eklendi');
+    end if;
+  end if;
+
+  delete from public.sevkiyatlar where id = p_id;
+  return s.foto_yolu;
 end;
 $$;
 
@@ -843,8 +923,9 @@ revoke all on function public.sevkiyat_olustur(bigint, integer, text, text, text
 revoke all on function public.sevkiyat_onayla(bigint, text) from public;
 grant execute on function public.sevkiyat_olustur(bigint, integer, text, text, text, text, integer, integer, text) to anon, authenticated;
 grant execute on function public.sevkiyat_onayla(bigint, text) to anon, authenticated;
-revoke all on function public.sevkiyat_sil(bigint) from public;
-grant execute on function public.sevkiyat_sil(bigint) to anon, authenticated;
+revoke all on function public.sevkiyat_sil(bigint, text) from public;
+grant execute on function public.sevkiyat_sil(bigint, text) to anon, authenticated;
+revoke all on function public.sevkiyat_depo_hareketi(public.depo_kalemler, text, integer, integer, integer, text, text) from public;
 
 do $$
 begin
@@ -887,5 +968,363 @@ begin
   create policy "sevkiyat_foto_silme" on storage.objects
     for delete to anon, authenticated
     using (bucket_id = 'sevkiyat-fotograflari');
+end;
+$$;
+
+-- =====================================================================
+--  SEVKİYAT DÖNÜŞLERİ, BOZUK PARÇALAR VE TAMİR TAKİBİ
+--  * Ödünç verilen malzemenin dönüşü: sağlam / bozuk / hurda
+--  * Presin kendi tamir edilecek parçaları (sevkiyata bağlı değil)
+--  Bozulma "hikâyesi" 5N1K yapısında tutulur; arıza türü ve nedenleri
+--  parçayı getiren kişi yazar (daha önce yazılanlar öneri olarak gelir).
+--  Depo etkisi (yalnızca depodan ödünç verilen malzemede):
+--    sağlam → stok'a eklenir   bozuk → bozuk_stok'a eklenir
+--    tamir edildi → bozuk_stok'tan stok'a   hurda → kalıcı olarak düşer
+-- =====================================================================
+
+create table if not exists public.sevkiyat_donusleri (
+  id                   bigint generated always as identity primary key,
+  created_at           timestamptz not null default now(),
+  kaynak               text not null check (kaynak in ('sevkiyat', 'pres')),
+  sevkiyat_id          bigint references public.sevkiyatlar (id) on delete restrict,
+  kalem_id             bigint references public.depo_kalemler (id) on delete set null,
+  olcu_grubu           text,
+  kategori             text,
+  parca                text not null check (char_length(btrim(parca)) between 1 and 120),
+  ring_capi            integer,
+  adet                 integer not null check (adet > 0 and adet <= 100000),
+  durum                text not null check (durum in ('saglam', 'bozuk', 'hurda')),
+  getiren              text not null check (char_length(btrim(getiren)) between 2 and 80),
+  teslim_alan          text not null check (char_length(btrim(teslim_alan)) between 2 and 80),
+  -- Bozulma hikâyesi (5N1K)
+  ariza_turu           text check (ariza_turu is null or char_length(ariza_turu) <= 80),
+  surec_asamasi        text check (surec_asamasi is null or char_length(surec_asamasi) <= 80),
+  makine               text check (makine is null or char_length(makine) <= 80),
+  olay_tarihi          date,
+  vurus_sayisi         integer check (vurus_sayisi is null or (vurus_sayisi >= 0 and vurus_sayisi <= 100000000)),
+  olasi_neden          text check (olasi_neden is null or char_length(olasi_neden) <= 120),
+  hikaye               text check (hikaye is null or char_length(hikaye) <= 3000),
+  fotolar              text[] not null default '{}',
+  stok_islendi         boolean not null default false,
+  -- Prototip değerlendirmesi
+  kok_neden            text check (kok_neden is null or char_length(kok_neden) <= 120),
+  karar                text check (karar is null or karar in ('tamir', 'hurda')),
+  degerlendirme_notu   text check (degerlendirme_notu is null or char_length(degerlendirme_notu) <= 1000),
+  degerlendiren        text,
+  degerlendirme_tarihi timestamptz,
+  -- Tamir süreci
+  tamir_durumu         text check (tamir_durumu is null or tamir_durumu in
+                         ('beklemede', 'tamirde', 'tamir_edildi', 'hurda', 'teslim_edildi')),
+  tamir_notu           text check (tamir_notu is null or char_length(tamir_notu) <= 1000),
+  tamir_guncelleyen    text,
+  tamir_tarihi         timestamptz,
+  check (kaynak = 'pres' or sevkiyat_id is not null)
+);
+
+comment on table public.sevkiyat_donusleri is 'Dış sevkiyat dönüşleri ve bozuk parça (hasar) kayıtları, tamir takibi.';
+
+create index if not exists sevkiyat_donusleri_tarih_idx on public.sevkiyat_donusleri (created_at desc, id desc);
+create index if not exists sevkiyat_donusleri_sevkiyat_idx on public.sevkiyat_donusleri (sevkiyat_id);
+
+-- Sevkiyat listesi + dönüş özetleri (dışarıda kalan adet)
+drop view if exists public.sevkiyat_listesi;
+create view public.sevkiyat_listesi
+with (security_invoker = true)
+as
+select
+  s.*,
+  coalesce(d.saglam, 0)::integer as iade_saglam,
+  coalesce(d.bozuk, 0)::integer  as iade_bozuk,
+  coalesce(d.hurda, 0)::integer  as iade_hurda,
+  (s.adet - coalesce(d.toplam, 0))::integer as disarida,
+  d.son_donus
+from public.sevkiyatlar s
+left join lateral (
+  select
+    sum(x.adet) filter (where x.durum = 'saglam') as saglam,
+    sum(x.adet) filter (where x.durum = 'bozuk')  as bozuk,
+    sum(x.adet) filter (where x.durum = 'hurda')  as hurda,
+    sum(x.adet) as toplam,
+    max(x.created_at) as son_donus
+  from public.sevkiyat_donusleri x
+  where x.sevkiyat_id = s.id
+) d on true;
+
+-- Formlardaki öneriler: daha önce yazılmış arıza türü, neden, makine, süreç
+create or replace view public.donus_secenekleri
+with (security_invoker = true)
+as
+select 'ariza'::text as alan, ariza_turu as deger, count(*)::integer as adet
+  from public.sevkiyat_donusleri where ariza_turu is not null group by ariza_turu
+union all
+select 'neden', v, count(*)::integer from (
+  select olasi_neden as v from public.sevkiyat_donusleri where olasi_neden is not null
+  union all
+  select kok_neden from public.sevkiyat_donusleri where kok_neden is not null
+) n group by v
+union all
+select 'makine', makine, count(*)::integer from public.sevkiyat_donusleri where makine is not null group by makine
+union all
+select 'surec', surec_asamasi, count(*)::integer from public.sevkiyat_donusleri where surec_asamasi is not null group by surec_asamasi;
+
+-- Dönüş / bozuk parça kaydı
+create or replace function public.donus_kaydet(
+  p_kaynak        text,
+  p_sevkiyat_id   bigint,
+  p_parca         text,
+  p_olcu_grubu    text,
+  p_adet          integer,
+  p_durum         text,
+  p_getiren       text,
+  p_teslim_alan   text,
+  p_ariza_turu    text,
+  p_surec_asamasi text,
+  p_makine        text,
+  p_olay_tarihi   date,
+  p_vurus_sayisi  integer,
+  p_olasi_neden   text,
+  p_hikaye        text,
+  p_fotolar       text[]
+)
+returns public.sevkiyat_donusleri
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s public.sevkiyatlar;
+  k public.depo_kalemler;
+  d public.sevkiyat_donusleri;
+  v_kalan integer;
+  v_belge text;
+  v_islendi boolean := false;
+  v_temiz text[];
+  t text;
+begin
+  if p_kaynak not in ('sevkiyat', 'pres') then raise exception 'Geçersiz kaynak.'; end if;
+  if p_durum not in ('saglam', 'bozuk', 'hurda') then raise exception 'Geçersiz durum.'; end if;
+  if p_getiren is null or char_length(btrim(p_getiren)) not between 2 and 80 then
+    raise exception 'Parçayı getiren Sıcak Dövme çalışanının adını girin.';
+  end if;
+  if p_teslim_alan is null or char_length(btrim(p_teslim_alan)) not between 2 and 80 then
+    raise exception 'Teslim alan Prototip personelini seçin.';
+  end if;
+  if p_adet is null or p_adet <= 0 or p_adet > 100000 then raise exception 'Geçerli bir adet girin.'; end if;
+
+  -- Fotoğraflar: en fazla 4, yalnızca kovadaki geçerli yollar
+  v_temiz := coalesce(p_fotolar, '{}');
+  if array_length(v_temiz, 1) > 4 then raise exception 'En fazla 4 fotoğraf eklenebilir.'; end if;
+  foreach t in array v_temiz loop
+    if t !~ '^[0-9]{4}/[0-9]{2}/[0-9a-f-]{36}\.jpg$' then raise exception 'Geçersiz fotoğraf yolu.'; end if;
+  end loop;
+
+  if p_durum in ('bozuk', 'hurda') then
+    if p_ariza_turu is null or btrim(p_ariza_turu) = '' then
+      raise exception 'Arıza türünü yazın (ne oldu?).';
+    end if;
+    if p_hikaye is null or char_length(btrim(p_hikaye)) < 10 then
+      raise exception 'Bozulma hikâyesini birkaç cümleyle yazın.';
+    end if;
+    if coalesce(array_length(v_temiz, 1), 0) = 0 then
+      raise exception 'Bozuk parçanın en az bir fotoğrafını ekleyin.';
+    end if;
+  end if;
+
+  if p_kaynak = 'pres' then
+    if p_durum = 'saglam' then raise exception 'Presin kendi parçası için sağlam dönüş kaydı açılamaz.'; end if;
+    if p_parca is null or char_length(btrim(p_parca)) not between 2 and 120 then
+      raise exception 'Parçanın adını / kodunu yazın.';
+    end if;
+  else
+    select * into s from public.sevkiyatlar where id = p_sevkiyat_id for update;
+    if not found then raise exception 'Sevkiyat kaydı bulunamadı.'; end if;
+    select s.adet - coalesce(sum(x.adet), 0) into v_kalan
+      from public.sevkiyat_donusleri x where x.sevkiyat_id = s.id;
+    if p_adet > v_kalan then
+      raise exception 'Bu sevkiyattan dışarıda kalan adet %; daha fazlası dönüş olarak girilemez.', v_kalan;
+    end if;
+    v_belge := public.sevkiyat_belge_no(s.id, s.created_at);
+
+    -- Depo etkisi
+    if s.kalem_id is not null then
+      select * into k from public.depo_kalemler where id = s.kalem_id for update;
+      if found then
+        v_islendi := true;
+        -- Çıkışta düşülmemişse (eski kayıt) bozuk/hurda parça önce sağlam stoktan düşülür
+        if not s.stok_dusuldu and p_durum in ('bozuk', 'hurda') and k.stok is not null and k.stok >= p_adet then
+          update public.depo_kalemler set stok = k.stok - p_adet, updated_at = now() where id = k.id;
+          perform public.sevkiyat_depo_hareketi(k, case when p_durum = 'hurda' then 'hurda' else 'cikis' end,
+            p_adet, k.stok, k.stok - p_adet, p_teslim_alan,
+            v_belge || ' ' || case when p_durum = 'hurda' then 'hurda dönüşü' else 'bozuk dönüşü' end ||
+            ': sağlam stoktan düşüldü');
+          k.stok := k.stok - p_adet;
+        end if;
+
+        if p_durum = 'saglam' and s.stok_dusuldu and k.stok is not null then
+          update public.depo_kalemler set stok = k.stok + p_adet, updated_at = now() where id = k.id;
+          perform public.sevkiyat_depo_hareketi(k, 'giris', p_adet, k.stok, k.stok + p_adet, p_teslim_alan,
+            v_belge || ' sağlam dönüş (' || btrim(p_getiren) || ')');
+        elsif p_durum = 'bozuk' then
+          update public.depo_kalemler set bozuk_stok = k.bozuk_stok + p_adet, updated_at = now() where id = k.id;
+          perform public.sevkiyat_depo_hareketi(k, 'bozuk', p_adet, k.bozuk_stok, k.bozuk_stok + p_adet, p_teslim_alan,
+            v_belge || ' bozuk dönüş: ' || btrim(p_ariza_turu) || ' (' || btrim(p_getiren) || ')');
+        elsif p_durum = 'hurda' and s.stok_dusuldu then
+          perform public.sevkiyat_depo_hareketi(k, 'hurda', p_adet, null, null, p_teslim_alan,
+            v_belge || ' hurda dönüş: ' || btrim(p_ariza_turu) || ' (stoktan çıkışta düşülmüştü)');
+        end if;
+      end if;
+    end if;
+  end if;
+
+  insert into public.sevkiyat_donusleri
+    (kaynak, sevkiyat_id, kalem_id, olcu_grubu, kategori, parca, ring_capi, adet, durum, getiren, teslim_alan,
+     ariza_turu, surec_asamasi, makine, olay_tarihi, vurus_sayisi, olasi_neden, hikaye, fotolar,
+     stok_islendi, tamir_durumu)
+  values
+    (p_kaynak,
+     case when p_kaynak = 'sevkiyat' then s.id end,
+     case when p_kaynak = 'sevkiyat' then s.kalem_id end,
+     case when p_kaynak = 'sevkiyat' then s.olcu_grubu else nullif(btrim(coalesce(p_olcu_grubu, '')), '') end,
+     case when p_kaynak = 'sevkiyat' then s.kategori end,
+     case when p_kaynak = 'sevkiyat' then s.parca else btrim(p_parca) end,
+     case when p_kaynak = 'sevkiyat' then s.ring_capi end,
+     p_adet, p_durum, btrim(p_getiren), btrim(p_teslim_alan),
+     nullif(btrim(coalesce(p_ariza_turu, '')), ''), nullif(btrim(coalesce(p_surec_asamasi, '')), ''),
+     nullif(btrim(coalesce(p_makine, '')), ''), p_olay_tarihi, p_vurus_sayisi,
+     nullif(btrim(coalesce(p_olasi_neden, '')), ''), nullif(btrim(coalesce(p_hikaye, '')), ''), v_temiz,
+     v_islendi,
+     case p_durum when 'bozuk' then 'beklemede' when 'hurda' then 'hurda' end)
+  returning * into d;
+  return d;
+end;
+$$;
+
+-- Tamir süreci: beklemede → tamirde → tamir edildi / hurda; presin parçası → teslim edildi
+create or replace function public.donus_tamir_guncelle(p_id bigint, p_durum text, p_not text, p_personel text)
+returns public.sevkiyat_donusleri
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d public.sevkiyat_donusleri;
+  k public.depo_kalemler;
+  v_belge text;
+begin
+  if p_personel is null or char_length(btrim(p_personel)) not between 2 and 80 then
+    raise exception 'İşlemi yapan Prototip personelini seçin.';
+  end if;
+  select * into d from public.sevkiyat_donusleri where id = p_id for update;
+  if not found then raise exception 'Kayıt bulunamadı.'; end if;
+
+  if not (
+    (d.tamir_durumu = 'beklemede' and p_durum in ('tamirde', 'tamir_edildi', 'hurda')) or
+    (d.tamir_durumu = 'tamirde' and p_durum in ('tamir_edildi', 'hurda')) or
+    (d.tamir_durumu = 'tamir_edildi' and p_durum = 'teslim_edildi' and d.kaynak = 'pres')
+  ) then
+    raise exception 'Bu kayıt için geçersiz tamir adımı.';
+  end if;
+
+  -- Depodaki bozuk stoğun güncellenmesi (yalnızca depodan ödünç verilen parçalar)
+  if d.kaynak = 'sevkiyat' and d.stok_islendi and d.kalem_id is not null and p_durum in ('tamir_edildi', 'hurda') then
+    select * into k from public.depo_kalemler where id = d.kalem_id for update;
+    if found then
+      select public.sevkiyat_belge_no(s.id, s.created_at) into v_belge from public.sevkiyatlar s where s.id = d.sevkiyat_id;
+      if p_durum = 'tamir_edildi' then
+        update public.depo_kalemler
+        set bozuk_stok = greatest(k.bozuk_stok - d.adet, 0),
+            stok = case when k.stok is null then null else k.stok + d.adet end,
+            updated_at = now()
+        where id = k.id;
+        perform public.sevkiyat_depo_hareketi(k, 'tamir', d.adet, k.stok,
+          case when k.stok is null then null else k.stok + d.adet end, p_personel,
+          coalesce(v_belge, '') || ' tamir edildi, bozuk stoktan sağlam stoğa');
+      else
+        update public.depo_kalemler set bozuk_stok = greatest(k.bozuk_stok - d.adet, 0), updated_at = now()
+        where id = k.id;
+        perform public.sevkiyat_depo_hareketi(k, 'hurda', d.adet, k.bozuk_stok, greatest(k.bozuk_stok - d.adet, 0),
+          p_personel, coalesce(v_belge, '') || ' hurdaya ayrıldı (bozuk stoktan kalıcı düşüldü)');
+      end if;
+    end if;
+  end if;
+
+  update public.sevkiyat_donusleri
+  set tamir_durumu = p_durum,
+      tamir_notu = coalesce(nullif(btrim(coalesce(p_not, '')), ''), tamir_notu),
+      tamir_guncelleyen = btrim(p_personel),
+      tamir_tarihi = now(),
+      karar = case when p_durum = 'hurda' then 'hurda' when p_durum in ('tamirde', 'tamir_edildi') then 'tamir' else karar end
+  where id = p_id
+  returning * into d;
+  return d;
+end;
+$$;
+
+-- Prototip değerlendirmesi: kesin kök neden ve karar (hurda kararı hemen uygulanır)
+create or replace function public.donus_degerlendir(
+  p_id        bigint,
+  p_kok_neden text,
+  p_karar     text,
+  p_not       text,
+  p_personel  text
+)
+returns public.sevkiyat_donusleri
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  d public.sevkiyat_donusleri;
+begin
+  if p_personel is null or char_length(btrim(p_personel)) not between 2 and 80 then
+    raise exception 'Değerlendiren Prototip personelini seçin.';
+  end if;
+  if p_kok_neden is null or btrim(p_kok_neden) = '' then raise exception 'Kök nedeni yazın.'; end if;
+  if p_karar not in ('tamir', 'hurda') then raise exception 'Karar seçin: tamir veya hurda.'; end if;
+  select * into d from public.sevkiyat_donusleri where id = p_id for update;
+  if not found then raise exception 'Kayıt bulunamadı.'; end if;
+  if d.durum = 'saglam' then raise exception 'Sağlam dönüş için değerlendirme gerekmez.'; end if;
+
+  update public.sevkiyat_donusleri
+  set kok_neden = btrim(p_kok_neden), karar = p_karar,
+      degerlendirme_notu = nullif(btrim(coalesce(p_not, '')), ''),
+      degerlendiren = btrim(p_personel), degerlendirme_tarihi = now()
+  where id = p_id
+  returning * into d;
+
+  if p_karar = 'hurda' and d.tamir_durumu in ('beklemede', 'tamirde') then
+    d := public.donus_tamir_guncelle(p_id, 'hurda', p_not, p_personel);
+  end if;
+  return d;
+end;
+$$;
+
+alter table public.sevkiyat_donusleri enable row level security;
+drop policy if exists "sevkiyat_donusleri_okuma" on public.sevkiyat_donusleri;
+create policy "sevkiyat_donusleri_okuma" on public.sevkiyat_donusleri for select to anon, authenticated using (true);
+
+revoke all on public.sevkiyat_donusleri from anon, authenticated;
+grant select on public.sevkiyat_donusleri to anon, authenticated;
+revoke all on public.sevkiyat_listesi from anon, authenticated;
+grant select on public.sevkiyat_listesi to anon, authenticated;
+revoke all on public.donus_secenekleri from anon, authenticated;
+grant select on public.donus_secenekleri to anon, authenticated;
+
+revoke all on function public.donus_kaydet(text, bigint, text, text, integer, text, text, text, text, text, text, date, integer, text, text, text[]) from public;
+revoke all on function public.donus_tamir_guncelle(bigint, text, text, text) from public;
+revoke all on function public.donus_degerlendir(bigint, text, text, text, text) from public;
+grant execute on function public.donus_kaydet(text, bigint, text, text, integer, text, text, text, text, text, text, date, integer, text, text, text[]) to anon, authenticated;
+grant execute on function public.donus_tamir_guncelle(bigint, text, text, text) to anon, authenticated;
+grant execute on function public.donus_degerlendir(bigint, text, text, text, text) to anon, authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'sevkiyat_donusleri'
+     ) then
+    execute 'alter publication supabase_realtime add table public.sevkiyat_donusleri';
+  end if;
 end;
 $$;

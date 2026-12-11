@@ -76,6 +76,29 @@ değişiklik uygulanmaz.
 **Prototip birimi tarafından onayla** ve **Sil** düğmeleri bulunur. Silme onay penceresiyle yapılır; kayıt ve etiket fotoğrafı kalıcı olarak silinir. Onay, onaylayan Prototip personelinin adı ve tarihiyle
 kaydedilir ve sonradan indirilen PDF'e işlenir.
 
+### Dönüş / bozuk parça ve tamir takibi (📥 sekmesi)
+
+- **Ne geliyor?** Ödünç verdiğimiz malzeme (dışarıdaki sevkiyatlardan seçilir) **veya** presin tamir için
+  getirdiği kendi parçası.
+- **Durum:** Sağlam / Bozuk (tamir) / Hurda.
+- **Bozulma hikâyesi (5N1K)** — getiren kişi anlatır: Ne oldu (arıza türü), Nerede (süreç), Hangi makine,
+  Ne zaman, Kaç vuruş / parça çalıştı, Olası neden, Nasıl oldu (hikâye) ve 1–4 fotoğraf. Daha önce yazılan arıza
+  türleri, nedenler ve makineler öneri olarak gelir; liste kullanıcıların yazdıklarından oluşur.
+- **Prototip değerlendirmesi:** kesin kök neden + karar (tamir / hurda).
+- **Tamir süreci:** Tamir bekliyor → Tamirde → Tamir edildi / Hurda; presin parçası için → Prese teslim edildi.
+
+**Depo stoğuna etkisi** (yalnızca depodan ödünç verilen malzemede; her biri depo geçmişine "Sevkiyat ·" olarak yazılır):
+sevkiyat çıkışında stoktan düşülür · sağlam dönüş stoğa eklenir · bozuk dönüş depoda **bozuk / tamirde** olarak
+tutulur (kullanılabilir stoğa dahil değil) · tamir edilince sağlam stoğa geçer · hurda kalıcı olarak düşer.
+Dönüş kaydı olan sevkiyat silinemez; silinen sevkiyatın düşülen stoğu geri eklenir.
+
+### Raporlar (📊 sekmesi)
+
+Tarih aralığı seçilir (Bu ay, Geçen ay, Son 3 ay, Bu yıl, Tümü). Ekranda özet kartları ve arıza / neden dağılımı;
+**Excel raporu** 6 sayfadır: Özet, Sevkiyatlar, Malzeme Özeti, Dönüş ve Bozuk Kayıtları, **Bozulma Analizi**
+(arıza türü, neden, süreç, makine, parça ve aya göre Pareto; ortalama vuruş ve kullanım günü ile kalıp ömrü),
+Tamir Takibi.
+
 Depolama: yalnızca sıkıştırılmış fotoğraf Supabase Storage'daki özel `sevkiyat-fotograflari` kovasında saklanır;
 PDF saklanmaz, her indirmede kayıttan yeniden üretilir. PDF yazı tipi `public/fonts` altında, Türkçe karakterli
 küçük bir alt kümedir (Liberation Sans, SIL OFL 1.1).

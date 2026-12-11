@@ -31,7 +31,7 @@ const bos = (v: string | null) => (v === null || v === "" ? "—" : v);
 
 /** Hareket geçmişinde "İşlem" sütununun metni */
 export function hareketMetni(h: DepoHareket): string {
-  const on = h.kaynak === "excel" ? "Excel · " : "";
+  const on = h.kaynak === "excel" ? "Excel · " : h.kaynak === "sevkiyat" ? "Sevkiyat · " : "";
   switch (h.islem) {
     case "giris":
       return `${on}Giriş +${h.miktar} (${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
@@ -45,6 +45,12 @@ export function hareketMetni(h: DepoHareket): string {
       return `${on}Parça adı: ${bos(h.eski_deger)} → ${bos(h.yeni_deger)}`;
     case "cap":
       return `${on}Ring çapı: ${capYaz(h.eski_deger)} → ${capYaz(h.yeni_deger)}`;
+    case "bozuk":
+      return `${on}Bozuk dönüş +${h.miktar} (bozuk stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
+    case "tamir":
+      return `${on}Tamir edildi +${h.miktar} (stok ${bos(h.eski_deger)} → ${bos(h.yeni_deger)})`;
+    case "hurda":
+      return `${on}Hurda −${h.miktar}${h.eski_deger !== null ? ` (${bos(h.eski_deger)} → ${bos(h.yeni_deger)})` : ""}`;
   }
 }
 
